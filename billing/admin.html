@@ -296,6 +296,8 @@
         <p class="muted">账本保存在服务器上：编辑后点击「保存到看板」即时生效。导入/导出文件用作备份与迁移；看板共享密码、管理员密码由服务器的环境变量配置。</p>
       </div>
       <div class="actions">
+        <span class="muted" id="whoami" hidden></span>
+        <button class="button" id="logout-button" type="button" hidden>退出登录</button>
         <button class="button" id="login-button" type="button" hidden>登录</button>
         <button class="button" id="import-button" type="button">导入账本</button>
         <input id="import-file" type="file" accept=".json,application/json" aria-label="导入账本文件" hidden>
@@ -380,8 +382,12 @@
       <form id="login-form" autocomplete="off">
         <h2 id="login-heading">管理员登录</h2>
         <label class="field">
-          <span>管理员密码</span>
-          <input id="login-password" type="password" required>
+          <span>用户名</span>
+          <input id="login-username" required autocomplete="username">
+        </label>
+        <label class="field">
+          <span>密码</span>
+          <input id="login-password" type="password" required autocomplete="current-password">
         </label>
         <p class="import-status" id="login-status" role="status"></p>
         <div class="actions">

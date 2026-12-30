@@ -1,11 +1,18 @@
-"""俱乐部账本后端：托管静态前端 + 账本 API。
+"""俱乐部账本后端：托管静态前端 + 账本 API + 用量申报/联合优化。
 
-安全模型：服务器存明文账本；管理员密码登录后才能读写完整账本；
+安全模型：服务器存明文账本；管理员登录后才能读写完整账本；
 看板数据可选共享密码（VIEWER_PASSWORD），服务端校验。
 会话使用 starlette SessionMiddleware 的签名 cookie（SameSite=Lax 也顺带挡了 CSRF）。
 
+账户系统：用户名/口令存 data/users.json（PBKDF2 哈希，见 server.users），
+角色分 admin / member；首次启动用环境变量 ADMIN_PASSWORD 种出 admin 账户。
+申报面板（/declare）供成员申报满意度曲线，管理面板（/declare-admin）管理
+账户、查看优化结果并发布；与账本录入面板（/admin）相互独立。
+
 用量同步：CPA_MANAGEMENT_KEY 配置后，管理面板可手动/定时拉取 CPA 请求事件
 并填写实际用量（server.cpa）；调度器是单进程后台线程，间隔到点即跑。
+优化发布：每天到 publishHourLocal（本地时间）自动把联合优化结果发布到
+申报面板，管理员可随时手动发布/预览（server.declare）。
 """
 
 import logging
@@ -24,18 +31,32 @@ from starlette.middleware.sessions import SessionMiddleware
 
 from . import cpa
 from .auth import AttemptLimiter, constant_time_equals
+from .declare import (
+    DeclarationError,
+    declaration_values,
+    optimize_declarations,
+    validate_declaration,
+)
+from .declare_store import DeclareStore
 from .ledger import LedgerError, validate_ledger
 from .store import EMPTY_LEDGER, LedgerStore, StaleRevision
 from .sync_state import SyncState
+from .users import UserError, UserStore
 
 _BASE_DIR = Path(__file__).resolve().parent.parent
 _SESSION_MAX_AGE = 7 * 24 * 60 * 60  # 一周免重复登录
 _SYNC_POLL_SECONDS = 30  # 调度器醒来检查间隔
+_HISTORY_TAIL = 30  # 管理面板返回的最近发布条数
 
 logger = logging.getLogger("billing.sync")
 
 
 class _PasswordBody(BaseModel):
+    password: str
+
+
+class _LoginBody(BaseModel):
+    username: str
     password: str
 
 
@@ -55,6 +76,25 @@ class _SyncSettingsBody(BaseModel):
     intervalMinutes: int = Field(ge=1, le=10080)
     days: int = Field(ge=1, le=366)
     noNewCycle: bool
+
+
+class _DeclarationBody(BaseModel):
+    values: list
+
+
+class _CreateUserBody(BaseModel):
+    username: str
+    password: str
+    role: str = "member"
+    memberId: str | None = None
+
+
+class _EnabledBody(BaseModel):
+    enabled: bool
+
+
+class _PublishSettingsBody(BaseModel):
+    publishHourLocal: int = Field(ge=0, le=23)
 
 
 def _env_flag(name: str, default: bool = True) -> bool:
@@ -102,13 +142,25 @@ def create_app(
 
     if not secret:
         raise RuntimeError("未设置 SECRET_KEY。请生成一个随机密钥，例如：openssl rand -hex 32")
-    if not admin_pw:
-        raise RuntimeError("未设置 ADMIN_PASSWORD（管理员登录密码）。")
 
     store = LedgerStore(data_path)
     sync_state = SyncState(data_path)
-    admin_limiter = AttemptLimiter()
     viewer_limiter = AttemptLimiter()
+    auth_limiter = AttemptLimiter()
+    users_store = UserStore(data_path)
+    declare_store = DeclareStore(data_path)
+
+    # ---- 账户引导 ----
+    # 首次启动（无 users.json）时用 ADMIN_PASSWORD 种出 admin 账户；
+    # 账户文件已存在则环境变量不再参与登录，忘密码时删除 users.json 重启即可恢复。
+    if users_store.exists():
+        users_store.load()  # 损坏的账户文件在启动时立刻报错，避免运行中才发现
+    else:
+        if not admin_pw:
+            raise RuntimeError(
+                "未设置 ADMIN_PASSWORD，无法创建初始管理员账户（首次启动必需；"
+                "之后账户保存在 data/users.json，修改环境变量不影响已有账户）。")
+        users_store.bootstrap(admin_pw)
 
     # ---- 用量同步：后台任务 + 调度器 ----
     # 手动与自动共用一个任务入口；同一时刻只允许一个同步在跑。
@@ -197,12 +249,46 @@ def create_app(
         settings = snapshot["settings"]
         start_sync_job(settings["days"], None, settings["noNewCycle"], "auto")
 
+    # ---- 优化发布：定时 + 手动共用一条代码路径 ----
+
+    def run_publish(trigger):
+        """基于当前全部申报计算联合优化并发布；无申报返回 None。"""
+        data = declare_store.load()
+        if not data["declarations"]:
+            return None
+        result = optimize_declarations(declaration_values(data["declarations"]))
+        published_at = datetime.now().astimezone().isoformat(timespec="seconds")
+        declare_store.publish(
+            result=result, inputs=data["declarations"], published_at=published_at, trigger=trigger)
+        return declare_store.load()["published"]
+
+    def maybe_auto_publish(now=None):
+        """本地时间到达发布时刻且今天尚未发布时，发布优化结果。
+
+        服务器在发布时刻之后才启动/恢复时也会补发当天。"""
+        data = declare_store.load()
+        if not data["declarations"]:
+            return
+        hour = data["settings"]["publishHourLocal"]
+        local_now = (now or datetime.now()).astimezone()
+        if local_now.hour < hour:
+            return
+        published = data["published"]
+        if published and str(published.get("at", ""))[:10] == local_now.strftime("%Y-%m-%d"):
+            return
+        logger.info("每日优化发布到点（本地 %02d 时后），执行发布", hour)
+        try:
+            run_publish("auto")
+        except DeclarationError as exc:
+            logger.error("每日优化发布失败：%s", exc)
+
     def scheduler_loop(stop_event):
         while not stop_event.wait(_SYNC_POLL_SECONDS):
             try:
                 maybe_auto_sync()
+                maybe_auto_publish()
             except Exception:
-                logger.exception("自动同步调度异常")
+                logger.exception("后台调度异常")
 
     stop_scheduler = threading.Event()
 
@@ -221,6 +307,10 @@ def create_app(
     app.state.store = store
     app.state.sync_state = sync_state
     app.state.start_sync_job = start_sync_job
+    app.state.maybe_auto_publish = maybe_auto_publish
+    app.state.run_publish = run_publish
+    app.state.users_store = users_store
+    app.state.declare_store = declare_store
     app.add_middleware(
         SessionMiddleware,
         secret_key=secret,
@@ -242,8 +332,23 @@ def create_app(
         host = request.client.host if request.client else "unknown"
         return f"{scope}:{host}"
 
+    def session_user(request: Request):
+        """从签名会话恢复当前账户；失效（被禁用/重置密码）返回 None。"""
+        username = request.session.get("user")
+        if not username:
+            return None
+        return users_store.check_session(username, request.session.get("authVersion"))
+
     def is_admin(request: Request) -> bool:
-        return request.session.get("admin") is True
+        user = session_user(request)
+        return user is not None and user["role"] == "admin"
+
+    def current_declarer(request: Request):
+        """当前可申报的账户：任何绑定了成员的用户（member 或绑定了成员的 admin）。"""
+        user = session_user(request)
+        if user is None or not user.get("memberId"):
+            return None
+        return user
 
     def unauthorized() -> JSONResponse:
         return JSONResponse({"error": "unauthorized"}, status_code=401)
@@ -286,24 +391,34 @@ def create_app(
         request.session["viewer"] = True
         return {"ok": True}
 
-    # ---- 管理端 ----
+    # ---- 账户登录（管理员与成员共用；role 决定可见面板） ----
 
-    @app.post("/api/admin/login")
-    def admin_login(body: _PasswordBody, request: Request):
-        key = client_key(request, "admin")
-        if not admin_limiter.allowed(key):
+    @app.post("/api/auth/login")
+    def auth_login(body: _LoginBody, request: Request):
+        # 按 IP+用户名限速：攻击者锁不死别的来源，也无法凭一次尝试锁死整个账户。
+        key = f"{client_key(request, 'auth')}:{body.username.strip().lower()}"
+        if not auth_limiter.allowed(key):
             return JSONResponse({"error": "尝试次数过多，请稍后再试。"}, status_code=429)
-        if not constant_time_equals(admin_pw, body.password):
-            admin_limiter.record_failure(key)
-            return JSONResponse({"error": "密码不正确。"}, status_code=401)
-        admin_limiter.reset(key)
-        request.session["admin"] = True
-        return {"ok": True}
+        user = users_store.verify_login(body.username, body.password)
+        if user is None:
+            auth_limiter.record_failure(key)
+            return JSONResponse({"error": "用户名或密码不正确。"}, status_code=401)
+        auth_limiter.reset(key)
+        # 先清空再写入，防会话固定。
+        request.session.clear()
+        request.session.update({
+            "user": user["username"],
+            "role": user["role"],
+            "authVersion": user["authVersion"],
+        })
+        return {"ok": True, "username": user["username"], "role": user["role"], "memberId": user["memberId"]}
 
-    @app.post("/api/admin/logout")
-    def admin_logout(request: Request):
+    @app.post("/api/auth/logout")
+    def auth_logout(request: Request):
         request.session.clear()
         return {"ok": True}
+
+    # ---- 管理端 ----
 
     @app.get("/api/admin/ledger")
     def get_admin_ledger(request: Request):
@@ -374,6 +489,143 @@ def create_app(
         settings = sync_state.save_settings(body.model_dump())
         return {"ok": True, "settings": settings}
 
+    # ---- 账户管理（管理端） ----
+
+    @app.get("/api/admin/users")
+    def get_users(request: Request):
+        if not is_admin(request):
+            return unauthorized()
+        return {"users": users_store.list_users()}
+
+    @app.post("/api/admin/users")
+    def post_user(body: _CreateUserBody, request: Request):
+        if not is_admin(request):
+            return unauthorized()
+        try:
+            user = users_store.create_user(body.username, body.password, body.role, body.memberId)
+        except UserError as exc:
+            return JSONResponse({"error": str(exc)}, status_code=400)
+        return {"ok": True, "user": user}
+
+    @app.post("/api/admin/users/{username}/password")
+    def post_user_password(username: str, body: _PasswordBody, request: Request):
+        if not is_admin(request):
+            return unauthorized()
+        try:
+            user = users_store.set_password(username, body.password)
+        except UserError as exc:
+            return JSONResponse({"error": str(exc)}, status_code=400)
+        return {"ok": True, "user": user}
+
+    @app.post("/api/admin/users/{username}/enabled")
+    def post_user_enabled(username: str, body: _EnabledBody, request: Request):
+        if not is_admin(request):
+            return unauthorized()
+        try:
+            user = users_store.set_enabled(username, body.enabled)
+        except UserError as exc:
+            return JSONResponse({"error": str(exc)}, status_code=400)
+        return {"ok": True, "user": user}
+
+    @app.delete("/api/admin/users/{username}")
+    def delete_user(username: str, request: Request):
+        if not is_admin(request):
+            return unauthorized()
+        actor = session_user(request)
+        try:
+            users_store.remove_user(username, actor["username"])
+        except UserError as exc:
+            return JSONResponse({"error": str(exc)}, status_code=400)
+        return {"ok": True}
+
+    # ---- 用量申报（成员端） ----
+
+    def published_for_member(published):
+        """成员可见的公布结果：不含 inputs（他人原始申报只有管理员可见）。"""
+        if not published:
+            return None
+        return {
+            "at": published.get("at"),
+            "trigger": published.get("trigger"),
+            "result": published.get("result"),
+        }
+
+    @app.get("/api/declare/me")
+    def declare_me(request: Request):
+        user = session_user(request)
+        if user is None:
+            return unauthorized()
+        data = declare_store.load()
+        return {
+            "username": user["username"],
+            "role": user["role"],
+            "memberId": user.get("memberId"),
+            "declaration": data["declarations"].get(user["username"]),
+            "published": published_for_member(data["published"]),
+        }
+
+    @app.put("/api/declare/me")
+    def declare_put(body: _DeclarationBody, request: Request):
+        user = session_user(request)
+        if user is None:
+            return unauthorized()
+        if not user.get("memberId"):
+            return JSONResponse(
+                {"error": "no_member_binding", "message": "当前账户未绑定成员，不能提交申报。"},
+                status_code=403,
+            )
+        try:
+            values = validate_declaration(body.values)
+        except DeclarationError as exc:
+            return JSONResponse({"error": str(exc)}, status_code=400)
+        updated_at = datetime.now().astimezone().isoformat(timespec="seconds")
+        declare_store.set_declaration(user["username"], values, updated_at)
+        return {"ok": True, "declaration": {"values": values, "updatedAt": updated_at}}
+
+    # ---- 用量申报（管理端） ----
+
+    @app.get("/api/admin/declare/overview")
+    def admin_declare_overview(request: Request):
+        if not is_admin(request):
+            return unauthorized()
+        data = declare_store.load()
+        draft = None
+        if data["declarations"]:
+            try:
+                draft = optimize_declarations(declaration_values(data["declarations"]))
+            except DeclarationError as exc:
+                draft = {"error": str(exc)}
+        return {
+            "users": [user for user in users_store.list_users() if user["role"] == "member"],
+            "declarations": data["declarations"],
+            "draft": draft,
+            "published": data["published"],
+            "history": data["publishHistory"][-_HISTORY_TAIL:],
+            "settings": data["settings"],
+        }
+
+    @app.post("/api/admin/declare/publish")
+    def admin_declare_publish(request: Request):
+        if not is_admin(request):
+            return unauthorized()
+        try:
+            published = run_publish("manual")
+        except DeclarationError as exc:
+            return JSONResponse({"error": str(exc)}, status_code=400)
+        if published is None:
+            return JSONResponse(
+                {"error": "no_declarations", "message": "还没有任何申报，无法发布。"},
+                status_code=400,
+            )
+        return {"ok": True, "published": published}
+
+    @app.put("/api/admin/declare/settings")
+    def put_declare_settings(body: _PublishSettingsBody, request: Request):
+        if not is_admin(request):
+            return unauthorized()
+        declare_store.set_publish_hour(body.publishHourLocal)
+        return {"ok": True, "settings": {"publishHourLocal": body.publishHourLocal}}
+
     # ---- 静态前端 ----
     # API 和 /admin 先注册、静态目录最后挂载；全部使用相对路径引用，
     # 因此挂在子域名或去掉前缀的子路径后面都能直接工作。
@@ -381,6 +633,14 @@ def create_app(
     @app.get("/admin", include_in_schema=False)
     def admin_page():
         return FileResponse(static_path / "admin.html")
+
+    @app.get("/declare", include_in_schema=False)
+    def declare_page():
+        return FileResponse(static_path / "declare.html")
+
+    @app.get("/declare-admin", include_in_schema=False)
+    def declare_admin_page():
+        return FileResponse(static_path / "declare-admin.html")
 
     if static_path.is_dir():
         app.mount("/", StaticFiles(directory=str(static_path), html=True), name="static")

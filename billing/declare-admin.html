@@ -1,0 +1,311 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f7f3">
+  <title>申报管理 · 俱乐部账本</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='11' fill='%23dbedae'/%3E%3Cpath d='M5 4a11 11 0 0 1 0 16M19 4a11 11 0 0 0 0 16' fill='none' stroke='%23274d38' stroke-width='1.5'/%3E%3C/svg%3E">
+  <script defer src="./declare-admin.js"></script>
+  <style>
+    :root {
+      color-scheme: light;
+      --background: #f5f7f3;
+      --surface: #fff;
+      --text: #182c21;
+      --muted: #52655a;
+      --line: #dce5dc;
+      --green: #214733;
+      --light-green: #eaf1e6;
+      --error: #903d2e;
+      font-family: system-ui, "PingFang SC", "Microsoft YaHei", sans-serif;
+      color: var(--text);
+      background: var(--background);
+      line-height: 1.5;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body { margin: 0; }
+    :focus-visible { outline: 2px solid #367248; outline-offset: 3px; }
+    h1, h2, h3, p { margin: 0; }
+    button, input, select { font: inherit; }
+
+    .wrap { width: min(100% - 2.5rem, 65rem); margin-inline: auto; }
+    .site-header { border-bottom: 1px solid var(--line); background: var(--surface); }
+
+    .site-header .wrap, .brand {
+      display: flex;
+      align-items: center;
+      gap: .625rem;
+    }
+
+    .site-header .wrap { justify-content: space-between; min-height: 3.875rem; }
+    .brand { font-weight: 690; }
+    .brand svg { flex: none; }
+    .header-links { display: flex; align-items: center; gap: .75rem; }
+    .back-link { padding-block: .5rem; color: var(--green); font-size: .875rem; text-decoration: none; }
+    .back-link:hover { text-decoration: underline; }
+    main { padding-block: 2.5rem 3rem; }
+
+    .intro, .section-heading, .publish-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: .5rem .75rem;
+    }
+
+    .intro { align-items: end; gap: 1rem; }
+    h1 { font-size: clamp(2rem, 4vw, 2.75rem); line-height: 1.18; letter-spacing: -.04em; }
+    h2 { font-size: 1.125rem; }
+    .intro p { margin-top: .55rem; }
+    .actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+
+    .button, .link-button {
+      min-height: 2.375rem;
+      border: 1px solid #cbd9cc;
+      border-radius: .55rem;
+      padding: .4rem .7rem;
+      background: var(--surface);
+      color: var(--green);
+      font-size: .875rem;
+      cursor: pointer;
+    }
+
+    .button:hover:not(:disabled), .link-button:hover:not(:disabled) { background: var(--light-green); }
+    .button:disabled { opacity: .55; cursor: default; }
+    .primary { border-color: var(--green); background: var(--green); color: #fff; }
+    .primary:hover:not(:disabled) { border-color: #316144; background: #316144; }
+    .link-button { border-color: transparent; }
+    .danger { color: var(--error); }
+
+    .notice {
+      margin-block: 1.125rem;
+      border-radius: .625rem;
+      padding: .65rem .875rem;
+      background: var(--light-green);
+      color: var(--green);
+      font-size: .875rem;
+      overflow-wrap: anywhere;
+    }
+
+    .notice[data-tone="error"] { background: #faece7; color: var(--error); }
+
+    .panel {
+      min-width: 0;
+      border: 1px solid var(--line);
+      border-radius: .75rem;
+      padding: .625rem .875rem;
+      background: var(--surface);
+    }
+
+    .stack { display: grid; gap: .875rem; }
+    .section-heading { margin-bottom: .65rem; }
+    .muted { color: var(--muted); font-size: .875rem; }
+    .login-card { width: min(100%, 24rem); margin-inline: auto; }
+    .login-card form { display: grid; gap: .65rem; margin-top: .75rem; }
+    .login-status { color: var(--muted); font-size: .875rem; min-height: 1.25rem; }
+    .login-status[data-tone="error"] { color: var(--error); }
+
+    .field {
+      min-width: 0;
+      display: grid;
+      gap: .15rem;
+      color: var(--muted);
+      font-size: .8125rem;
+    }
+
+    .field input, .field select {
+      min-width: 0;
+      width: 100%;
+      min-height: 2.25rem;
+      border: 1px solid #cbd9cc;
+      border-radius: .5rem;
+      padding: .3rem .5rem;
+      background: var(--surface);
+      color: var(--text);
+      font-size: 1rem;
+    }
+
+    .account-form { display: grid; gap: .5rem; margin-top: .7rem; }
+    .account-form .row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
+
+    table { width: 100%; border-collapse: collapse; font-size: .875rem; }
+    th, td { text-align: left; padding: .3rem .45rem; border-top: 1px solid var(--line); }
+    th:first-child, td:first-child { border-top: 0; }
+    th { color: var(--muted); font-weight: 600; }
+    td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+    td.actions-cell, th.actions-cell { text-align: right; }
+    .actions-cell .link-button { min-height: 2rem; padding: .2rem .35rem; }
+    .state-ok { color: var(--green); }
+    .state-off { color: var(--error); }
+
+    .summary-chips { display: flex; flex-wrap: wrap; gap: .5rem 1.25rem; margin-top: .55rem; }
+    .summary-chips b { font-variant-numeric: tabular-nums; }
+
+    .values-list { list-style: none; margin: .35rem 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: .2rem .6rem; font-size: .8125rem; font-variant-numeric: tabular-nums; }
+    .values-list b { font-weight: 400; color: var(--muted); }
+
+    dialog.panel { width: min(100% - 1.5rem, 24rem); color: var(--text); }
+    dialog.panel::backdrop { background: #182c2166; }
+    dialog form { display: grid; gap: .65rem; }
+
+    .settings-row { display: flex; flex-wrap: wrap; align-items: end; gap: .6rem; margin-top: .7rem; }
+    .settings-row .field { width: 10rem; }
+
+    @media (max-width: 36rem) {
+      .wrap { width: min(100% - 1.5rem, 65rem); }
+      main { padding-top: 1.5rem; }
+      .account-form .row { grid-template-columns: minmax(0, 1fr); }
+    }
+  </style>
+</head>
+<body>
+  <header class="site-header">
+    <div class="wrap">
+      <div class="brand">
+        <svg width="29" height="29" viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="11" fill="#dbedae"/>
+          <path d="M5 4a11 11 0 0 1 0 16M19 4a11 11 0 0 0 0 16" fill="none" stroke="#274d38" stroke-width="1.5"/>
+        </svg>
+        俱乐部账本
+      </div>
+      <div class="header-links">
+        <a class="back-link" href="./declare.html"><span aria-hidden="true">→</span> 申报面板</a>
+        <a class="back-link" href="./index.html"><span aria-hidden="true">←</span> 返回看板</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="panel login-card" id="login-section" aria-labelledby="login-heading">
+      <h2 id="login-heading">管理员登录</h2>
+      <p class="muted">申报与账户管理仅对管理员开放。</p>
+      <form id="login-form" autocomplete="off">
+        <label class="field">
+          <span>用户名</span>
+          <input id="login-username" required autocomplete="username">
+        </label>
+        <label class="field">
+          <span>密码</span>
+          <input id="login-password" type="password" required autocomplete="current-password">
+        </label>
+        <button class="button primary" id="login-button" type="submit">登录</button>
+        <p class="login-status" id="login-status" role="status"></p>
+      </form>
+    </section>
+
+    <div id="app-section" hidden>
+      <div class="intro">
+        <div>
+          <h1>申报管理</h1>
+          <p class="muted">账户与密码管理、查看各成员申报、随时预览联合优化结果并发布。与账本录入面板（管理员录入）相互独立。</p>
+        </div>
+        <div class="actions">
+          <button class="button" id="logout-button" type="button">退出登录</button>
+        </div>
+      </div>
+
+      <p class="notice" id="notice" role="status"></p>
+      <noscript><p>请启用浏览器的 JavaScript 以使用申报管理面板。</p></noscript>
+
+      <div class="stack">
+        <section class="panel" aria-labelledby="draft-heading">
+          <div class="section-heading">
+            <h2 id="draft-heading">最新优化结果（未发布草稿）</h2>
+            <span class="muted">按当前申报实时计算，随时可看；正式生效以「发布」为准</span>
+          </div>
+          <div id="draft-body"></div>
+        </section>
+
+        <section class="panel" aria-labelledby="publish-heading">
+          <div class="publish-head">
+            <h2 id="publish-heading">公布结果</h2>
+            <div class="actions">
+              <button class="button primary" id="publish-button" type="button">立即发布当前结果</button>
+            </div>
+          </div>
+          <div id="published-body"></div>
+          <div class="settings-row">
+            <label class="field">
+              <span>每日自动发布时刻（本地时间）</span>
+              <select id="publish-hour"></select>
+            </label>
+            <button class="button" id="publish-hour-save" type="button">保存发布时刻</button>
+            <span class="muted">到点自动把当时的申报优化结果公布到申报面板；当天已发布则不再重复。</span>
+          </div>
+        </section>
+
+        <section class="panel" aria-labelledby="history-heading">
+          <div class="section-heading">
+            <h2 id="history-heading">发布历史</h2>
+            <span class="muted">最近 30 次</span>
+          </div>
+          <div id="history-body"></div>
+        </section>
+
+        <section class="panel" aria-labelledby="accounts-heading">
+          <div class="section-heading">
+            <h2 id="accounts-heading">账户管理</h2>
+            <span class="muted">成员账户用于登录申报面板；密码以 PBKDF2 哈希存储，管理员只能重置、不能查看</span>
+          </div>
+          <div id="accounts-body"></div>
+          <form class="account-form" id="account-form">
+            <div class="row">
+              <label class="field">
+                <span>用户名（字母/数字/_.-，1-32 位）</span>
+                <input id="new-username" required autocomplete="off">
+              </label>
+              <label class="field">
+                <span>初始密码（至少 8 位）</span>
+                <input id="new-password" type="text" required autocomplete="off">
+              </label>
+            </div>
+            <div class="row">
+              <label class="field">
+                <span>角色</span>
+                <select id="new-role">
+                  <option value="member">成员</option>
+                  <option value="admin">管理员</option>
+                </select>
+              </label>
+              <label class="field" id="new-member-field">
+                <span>绑定账本成员</span>
+                <select id="new-member"></select>
+              </label>
+            </div>
+            <div>
+              <button class="button" id="account-create" type="submit">新增账户</button>
+            </div>
+          </form>
+        </section>
+
+        <section class="panel" aria-labelledby="declarations-heading">
+          <div class="section-heading">
+            <h2 id="declarations-heading">申报一览</h2>
+            <span class="muted" id="declarations-meta"></span>
+          </div>
+          <div id="declarations-body"></div>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <dialog class="panel" id="password-dialog" aria-labelledby="password-heading">
+    <form id="password-form" autocomplete="off">
+      <h2 id="password-heading">重置密码</h2>
+      <p class="muted" id="password-target"></p>
+      <label class="field">
+        <span>新密码（至少 8 位）</span>
+        <input id="password-input" type="text" required autocomplete="off">
+      </label>
+      <p class="login-status" id="password-status" role="status"></p>
+      <div class="actions">
+        <button class="button primary" id="password-save" type="submit">重置</button>
+        <button class="button" id="password-cancel" type="button" formnovalidate>取消</button>
+      </div>
+    </form>
+  </dialog>
+</body>
+</html>

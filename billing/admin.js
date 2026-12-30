@@ -12,9 +12,12 @@
   const loginButton = get("login-button");
   const loginDialog = get("login-dialog");
   const loginForm = get("login-form");
+  const loginUsername = get("login-username");
   const loginPassword = get("login-password");
   const loginSubmitButton = get("login-submit-button");
   const loginStatus = get("login-status");
+  const whoami = get("whoami");
+  const logoutButton = get("logout-button");
   const sampleFlag = get("sample-flag");
   const notice = get("notice");
   const importDialog = get("import-dialog");
@@ -559,7 +562,26 @@
     sampleFlag.disabled = !loaded;
     syncControlsEnabled(loaded);
     get("editor-layout").inert = !loaded;
-    if (loaded) refreshSyncStatus();
+    if (loaded) {
+      refreshSyncStatus();
+      refreshSignedInState();
+    }
+  }
+
+  // 会话有效时在页头显示当前账户与「退出登录」。
+  async function refreshSignedInState() {
+    try {
+      const response = await fetch("api/declare/me", { cache: "no-store" });
+      const info = response.ok ? await readJsonBody(response) : null;
+      if (info && info.role === "admin") {
+        setSignedIn(info.username);
+        return;
+      }
+    } catch {
+      // 无会话或网络问题：不显示登录状态
+    }
+    whoami.hidden = true;
+    logoutButton.hidden = true;
   }
 
   function syncControlsEnabled(enabled) {
@@ -617,6 +639,7 @@
   }
 
   function setLoginBusy(busy) {
+    loginUsername.disabled = busy;
     loginPassword.disabled = busy;
     loginSubmitButton.disabled = busy;
   }
@@ -626,7 +649,7 @@
     loginStatus.dataset.tone = "";
     loginPassword.value = "";
     loginDialog.showModal();
-    loginPassword.focus();
+    loginUsername.focus();
   }
 
   loginButton.addEventListener("click", openLoginDialog);
@@ -634,16 +657,17 @@
   loginForm.addEventListener("submit", async event => {
     event.preventDefault();
     if (loginSubmitButton.disabled) return;
+    const username = loginUsername.value.trim();
     const password = loginPassword.value;
     loginPassword.value = "";
     setLoginBusy(true);
     loginStatus.dataset.tone = "";
     loginStatus.textContent = "正在登录…";
     try {
-      const response = await fetch("api/admin/login", {
+      const response = await fetch("api/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ password }),
+        body: JSON.stringify({ username, password }),
       });
       if (response.status === 429) {
         loginStatus.textContent = "尝试次数过多，请稍后再试。";
@@ -651,15 +675,22 @@
       }
       if (response.status === 401) {
         loginStatus.dataset.tone = "error";
-        loginStatus.textContent = "密码不正确。";
+        loginStatus.textContent = "用户名或密码不正确。";
         return;
       }
+      const info = await readJsonBody(response);
       if (!response.ok) {
         loginStatus.dataset.tone = "error";
         loginStatus.textContent = `登录失败（HTTP ${response.status}）。`;
         return;
       }
+      if (info && info.role !== "admin") {
+        loginStatus.dataset.tone = "error";
+        loginStatus.textContent = "该账户不是管理员，请使用管理员账户登录。";
+        return;
+      }
       loginDialog.close();
+      if (info) setSignedIn(info.username);
       if (loadedFromServer) showNotice("已重新登录，请再次点击“保存到看板”。");
       else loadFromServer();
     } catch {
@@ -669,6 +700,21 @@
       setLoginBusy(false);
       if (loginDialog.open) loginPassword.focus();
     }
+  });
+
+  function setSignedIn(username) {
+    whoami.textContent = `已登录：${username}`;
+    whoami.hidden = false;
+    logoutButton.hidden = false;
+  }
+
+  logoutButton.addEventListener("click", async () => {
+    try {
+      await fetch("api/auth/logout", { method: "POST" });
+    } catch {
+      // 忽略：照常回到未加载状态
+    }
+    location.reload();
   });
 
   async function saveToServer() {

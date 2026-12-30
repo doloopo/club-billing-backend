@@ -78,6 +78,24 @@ def protected_client(tmp_path):
     return make_client(tmp_path, viewer_password=VIEWER_PASSWORD)
 
 
-def login(client, password=ADMIN_PASSWORD):
-    response = client.post("/api/admin/login", json={"password": password})
+def login(client, username="admin", password=ADMIN_PASSWORD):
+    """统一账户登录；成功后断言 200。"""
+    response = client.post("/api/auth/login", json={"username": username, "password": password})
     assert response.status_code == 200, response.text
+
+
+def create_member(client, username, password, member_id, member_name="成员"):
+    """管理员登录后创建一个成员账户（含账本成员，供 memberId 引用）。"""
+    login(client)
+    ledger = client.get("/api/admin/ledger")
+    revision = ledger.json()["revision"]
+    saved = client.put("/api/admin/ledger", json={"revision": revision, "ledger": {
+        "members": [{"id": "member-1", "name": "甲"}, {"id": "member-2", "name": "乙"}],
+        "periods": [],
+    }})
+    assert saved.status_code == 200, saved.text
+    created = client.post("/api/admin/users", json={
+        "username": username, "password": password, "role": "member", "memberId": member_id,
+    })
+    assert created.status_code == 200, created.text
+    client.post("/api/auth/logout")

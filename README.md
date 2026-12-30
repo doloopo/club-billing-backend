@@ -1,22 +1,34 @@
 # 俱乐部账本（动态版）
 
-看板（`/`）+ 管理员录入（`/admin`）+ FastAPI 后端，用 Docker 部署。
+看板（`/`）+ 管理员录入（`/admin`）+ 用量申报（`/declare`）+ 申报管理（`/declare-admin`）
++ FastAPI 后端，用 Docker 部署。
 账本数据保存在服务器上（`data/billing.json`，格式与静态时代完全一致），
 管理员页面编辑后点「保存到看板」即时生效，不再需要导出文件、上传、Hexo 发布。
 
 ## 目录结构
 
 ```
-├── billing/            # 前端静态文件（index.html 看板 / admin.html 录入）
+├── billing/            # 前端静态文件
+│   ├── index.html      # 看板
+│   ├── admin.html      # 账本录入（管理员）
+│   ├── declare.html    # 用量申报（成员，21 根滑条 + PCHIP 插值预览）
+│   ├── declare-admin.html  # 申报管理（账户、发布优化结果）
 │   ├── billing.js      # 共享校验与计算库（与后端校验逐行为对齐）
+│   ├── pchip.js        # PCHIP 插值（与 server/pchip.py 逐行对齐，供拖拽实时预览）
 │   └── usage-csv.js    # 实际用量 CSV 解析（纯前端）
 ├── server/             # FastAPI 后端
 │   ├── main.py         # 路由、静态托管、会话
 │   ├── ledger.py       # 账本校验/规范化（提取自 export_request_events.py）
 │   ├── store.py        # 原子写入 + 备份轮转 + revision 乐观锁
-│   └── auth.py         # 登录限速、常量时间比较
-├── data/               # 挂载卷：billing.json + meta.json(revision) + backups/
-├── tests/              # pytest
+│   ├── auth.py         # 登录限速、常量时间比较
+│   ├── users.py        # 账户系统（PBKDF2 口令哈希、引导、CRUD）
+│   ├── pchip.py        # PCHIP 单调三次插值（与 scipy 逐行对齐）
+│   ├── declare.py      # 申报校验 + 联合优化（动态规划精确求解）
+│   ├── declare_store.py    # 申报数据持久化（declarations/published/history）
+│   ├── cpa.py          # CPA 用量同步
+│   └── sync_state.py   # 同步任务状态
+├── data/               # 挂载卷：账本 + 账户 + 申报数据 + backups/
+├── tests/              # pytest（含 PCHIP 与 scipy 的交叉验证 fixtures）
 ├── Dockerfile
 ├── docker-compose.yml
 └── export_request_events.py   # 用量同步脚本（暂未接入 API，见下文）
@@ -28,23 +40,71 @@
 | --- | --- |
 | `GET api/ledger` | 看板数据；若配置了 `VIEWER_PASSWORD` 需先解锁；附带上次同步时间 |
 | `POST api/viewer/unlock` | 看板共享密码 → 会话 cookie |
-| `POST api/admin/login` / `logout` | 管理员登录（连续 5 次失败锁定 60 秒） |
-| `GET api/admin/ledger` | `{revision, ledger}`，需登录 |
+| `POST api/auth/login` / `logout` | 统一账户登录（用户名+密码；连续 5 次失败锁定 60 秒），role 决定可见面板 |
+| `GET api/admin/ledger` | `{revision, ledger}`，需管理员 |
 | `PUT api/admin/ledger` | 整本保存：服务端校验 → 原子写入 → 自动备份 → revision+1；版本不一致返回 409 |
 | `POST api/admin/sync` | 手动运行一次用量同步（`days` / `cycle` / `noNewCycle` 可选），后台执行 |
 | `GET api/admin/sync` | 同步设置 + 上次运行状态 + 进度 |
 | `PUT api/admin/sync/settings` | 自动同步设置（开关、间隔 ≥5 分钟、默认天数、是否顺延周期） |
+| `GET api/declare/me` | 当前账户 + 自己的申报 + 最新公布结果（不含他人原始申报） |
+| `PUT api/declare/me` | 提交申报：21 个 1-100 整数 |
+| `GET api/admin/declare/overview` | 账户/申报一览 + 草稿优化结果 + 公布结果 + 历史，需管理员 |
+| `POST api/admin/declare/publish` | 立即按当前申报计算并发布优化结果 |
+| `PUT api/admin/declare/settings` | 每日自动发布时刻（本地时间 0-23） |
+| `GET/POST api/admin/users` | 账户列表 / 新增账户（用户名、密码、角色、绑定成员） |
+| `POST api/admin/users/{名}/password` | 重置密码（旧会话立即失效） |
+| `POST api/admin/users/{名}/enabled` | 停用 / 启用账户 |
+| `DELETE api/admin/users/{名}` | 删除账户（不能删自己/最后一个可用管理员） |
 | `GET api/health` | 健康检查 |
 
 保存走 revision 乐观锁：页面加载时记住版本号，保存时带回；期间若有其他修改
 （同步脚本、另一个浏览器窗口）已保存，会收到 409 而不是静默覆盖。
+
+## 账户系统
+
+登录改用**用户名 + 密码**（`/admin`、`/declare`、`/declare-admin` 共用一套账户）：
+
+- 账户存在 `data/users.json`，密码只存 **PBKDF2-HMAC-SHA256** 哈希
+  （每账户独立随机盐，60 万次迭代），管理员也看不到旧密码，只能重置；
+- 角色两种：`admin`（账本录入 + 申报管理）与 `member`（申报面板），
+  成员账户必须绑定一位账本成员，管理员账户也可以绑定成员自己参与申报；
+- **首次启动**若 `users.json` 不存在，用环境变量 `ADMIN_PASSWORD` 自动种出
+  `admin` 账户；之后登录一律查账户文件，改环境变量不再影响已有账户；
+  忘记密码时删除 `data/users.json` 重启即可重新引导；
+- 重置密码 / 停用账户会使该账户现有登录立即失效；
+- 登录按「IP + 用户名」限速（5 次失败锁 60 秒）；会话为签名 cookie，7 天有效；
+- 建议把 `data/users.json` 权限收紧为 600（容器内用户 uid=1000）。
+
+## 用量申报与联合优化（/declare、/declare-admin）
+
+成员在 `/declare` 登录后申报自己的满意度曲线：
+
+- 横轴是**自己的用量比例** 0%-100%，按 5% 粒度申报 21 个满意度（竖向粗条，
+  鼠标拖动或键盘方向键调节，1%-100%）；粗条之间的细条是 PCHIP 单调三次插值
+  补出的 101 个中间点，只读，仅供预览；
+- 提交后保存在服务器（`data/declare.json`），随时可以覆盖修改；
+- 页面注明：**下个次要周期开始时，将使用此处最新公布的优化结果**；
+  （当前阶段申报系统与账本完全解耦，发布结果不会自动写进账本。）
+
+管理员在 `/declare-admin`：
+
+- **随时**查看按当前申报实时计算的联合优化结果（草稿），无需等到发布；
+- 点击「立即发布」把结果公布到成员的申报面板，或设置每日自动发布时刻
+  （默认 12:00 本地时间；到点自动发布，当天已发布则不重复，服务器错过
+  时刻后恢复也会补发）；
+- 管理账户：新增（用户名/初始密码/绑定成员）、重置密码、停用、删除。
+
+联合优化：最大化各人满意度之积 ∏x_i(q_i)，约束 Σq_i = 100%（各人比例之和）。
+求解为动态规划精确解（O(n·101²)，无求解器依赖）；发布时报告**总体满意度**
+（n 次根号下满意度之积，即几何平均）与**最小个人满意度**。有成员未申报时
+只在已申报者之间优化，管理面板会标注谁没申报；发布时快照当时的全部申报输入，可追溯。
 
 ## 配置（环境变量）
 
 | 变量 | 必填 | 说明 |
 | --- | --- | --- |
 | `SECRET_KEY` | 是 | 会话签名密钥，`openssl rand -hex 32` |
-| `ADMIN_PASSWORD` | 是 | 管理员登录密码 |
+| `ADMIN_PASSWORD` | 是 | 初始管理员密码：仅在 `data/users.json` 不存在时用于种出 admin 账户；之后登录走账户文件，改此变量不影响已有账户 |
 | `VIEWER_PASSWORD` | 否 | 看板共享密码；不设则看板公开 |
 | `BILLING_PORT` | 否 | 宿主机端口，默认 `8000`（容器内部固定 8000） |
 | `CPA_MANAGEMENT_KEY` | 否 | CPA 管理密钥；配置后管理面板才可用「用量同步」 |

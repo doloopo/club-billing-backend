@@ -25,15 +25,22 @@ def test_admin_endpoints_require_login(client):
 
 
 def test_login_wrong_password(client):
-    response = client.post("/api/admin/login", json={"password": "wrong"})
+    response = client.post("/api/auth/login", json={"username": "admin", "password": "wrong"})
     assert response.status_code == 401
-    assert response.json()["error"] == "密码不正确。"
+    assert response.json()["error"] == "用户名或密码不正确。"
+
+
+def test_login_unknown_user_same_error(client):
+    # 未知用户与错误密码返回同样口径的错误，不泄露账户存在性。
+    response = client.post("/api/auth/login", json={"username": "nobody", "password": "wrong"})
+    assert response.status_code == 401
+    assert response.json()["error"] == "用户名或密码不正确。"
 
 
 def test_login_rate_limit(client):
     for _ in range(5):
-        client.post("/api/admin/login", json={"password": "wrong"})
-    response = client.post("/api/admin/login", json={"password": ADMIN_PASSWORD})
+        client.post("/api/auth/login", json={"username": "admin", "password": "wrong"})
+    response = client.post("/api/auth/login", json={"username": "admin", "password": ADMIN_PASSWORD})
     assert response.status_code == 429
 
 
@@ -41,7 +48,7 @@ def test_login_logout_flow(client):
     login(client)
     assert client.get("/api/admin/ledger").status_code == 200
 
-    client.post("/api/admin/logout")
+    client.post("/api/auth/logout")
     assert client.get("/api/admin/ledger").status_code == 401
 
 
@@ -121,6 +128,9 @@ def test_static_pages(client):
     admin = client.get("/admin")
     assert admin.status_code == 200
     assert "管理员录入" in admin.text
+
+    assert client.get("/declare").status_code == 200
+    assert client.get("/declare-admin").status_code == 200
 
     assert client.get("/billing.js").status_code == 200
     assert client.get("/admin.js").status_code == 200
