@@ -1,0 +1,56 @@
+{
+  "members": [
+    {
+      "id": "member-1",
+      "name": "cc"
+    },
+    {
+      "id": "member-2",
+      "name": "jry"
+    },
+    {
+      "id": "member-3",
+      "name": "lyc"
+    },
+    {
+      "id": "member-4",
+      "name": "yjy"
+    }
+  ],
+  "periods": [
+    {
+      "id": "period-1",
+      "start": "2026-12-20T10:00:00",
+      "end": "2027-06-30T23:59:59",
+      "expenses": [],
+      "cycles": [
+        {
+          "start": "2026-12-20T10:00:00",
+          "end": "2026-12-27T09:59:59",
+          "allocations": [
+            {
+              "memberId": "member-1",
+              "points": "114514",
+              "actualPoints": "233.6474"
+            },
+            {
+              "memberId": "member-2",
+              "points": "114514",
+              "actualPoints": "53.8411"
+            },
+            {
+              "memberId": "member-3",
+              "points": "114514",
+              "actualPoints": "350.3393"
+            },
+            {
+              "memberId": "member-4",
+              "points": "114514",
+              "actualPoints": "9.9877"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

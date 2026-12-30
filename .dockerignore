@@ -1,0 +1,26 @@
+# Git / 本地工具产物
+.git
+.gitignore
+__pycache__/
+*.pyc
+.pytest_cache/
+tests/
+pytest.ini
+
+# 运行时数据与密钥（数据走挂载卷，密钥走 .env）
+data/
+.env
+
+# 静态目录里的账本是本地脚本的工作副本，不是要发布的静态资源
+billing/billing.json
+billing/billing.json.bak
+
+# 同步脚本的临时产物与文档（不需要进镜像）
+export_request_events.py
+cpa-*.csv
+cpa-*.json
+README.md
+Dockerfile
+docker-compose.yml
+.dockerignore
+requirements-dev.txt

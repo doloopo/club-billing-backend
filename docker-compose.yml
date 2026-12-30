@@ -1,0 +1,21 @@
+services:
+  billing:
+    # 本地 build 与 GHCR 镜像并存：docker compose build 用本地源码构建；
+    # docker compose pull 从 GHCR 拉取（把 owner 换成你的 GitHub 用户名/组织，全小写）。
+    image: ghcr.io/owner/club-billing:latest
+    build: .
+    container_name: club-billing
+    restart: unless-stopped
+    # 只绑宿主机回环地址，公网访问一律经过你已有的反向代理。
+    # 宿主机端口在 .env 里用 BILLING_PORT 覆盖（默认 8000）；容器内部固定 8000。
+    ports:
+      - "127.0.0.1:${BILLING_PORT:-8000}:8000"
+    env_file:
+      - .env
+    volumes:
+      - ./data:/app/data
+
+# 使用：
+#   cp .env.example .env      # 填好 SECRET_KEY / ADMIN_PASSWORD
+#   mkdir -p data && sudo chown 1000:1000 data   # 首次部署时
+#   docker compose up -d --build

@@ -1,0 +1,629 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="查看俱乐部各周期的费用、成员用量额度和账单分摊。">
+  <meta name="theme-color" content="#f5f7f3">
+  <title>账单看板 · 俱乐部账本</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='11' fill='%23dbedae'/%3E%3Cpath d='M5 4a11 11 0 0 1 0 16M19 4a11 11 0 0 0 0 16' fill='none' stroke='%23274d38' stroke-width='1.5'/%3E%3C/svg%3E">
+  <script defer src="./billing.js"></script>
+  <style>
+    :root {
+      color-scheme: light;
+      --background: #f5f7f3;
+      --surface: #fff;
+      --text: #182c21;
+      --muted: #52655a;
+      --line: #dce5dc;
+      --green: #214733;
+      --light-green: #eaf1e6;
+      --lime: #daeeac;
+      --error: #903d2e;
+      font-family: system-ui, "PingFang SC", "Microsoft YaHei", sans-serif;
+      color: var(--text);
+      background: var(--background);
+      line-height: 1.5;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body { margin: 0; }
+    :focus-visible { outline: 2px solid #367248; outline-offset: 4px; }
+    h1, h2, h3, p, dl, dd { margin: 0; }
+    button, input, select { font: inherit; }
+
+    .wrap {
+      width: min(100% - 2.5rem, 65rem);
+      margin-inline: auto;
+    }
+
+    .site-header {
+      border-bottom: 1px solid var(--line);
+      background: var(--surface);
+    }
+
+    .site-header .wrap, .brand {
+      display: flex;
+      align-items: center;
+      gap: .625rem;
+    }
+
+    .site-header .wrap { justify-content: space-between; min-height: 3.875rem; }
+    .brand { font-weight: 690; }
+    .brand svg { flex: none; }
+
+    .admin-link {
+      color: var(--green);
+      text-decoration: none;
+      font-size: .875rem;
+      padding-block: .5rem;
+    }
+
+    .admin-link:hover { text-decoration: underline; }
+    main { padding-block: 2.5rem 3rem; }
+
+    .intro {
+      display: flex;
+      align-items: end;
+      justify-content: space-between;
+      gap: 1rem 2rem;
+      margin-bottom: 1.375rem;
+    }
+
+    .title-line { display: flex; flex-wrap: wrap; align-items: center; gap: .65rem; }
+    h1 { font-size: clamp(2rem, 4vw, 2.75rem); line-height: 1.18; letter-spacing: -.04em; }
+    .intro p { margin-top: .55rem; color: var(--muted); font-size: .9375rem; }
+
+    .period-field {
+      display: grid;
+      gap: .35rem;
+      color: var(--muted);
+      font-size: .875rem;
+    }
+
+    .period-field select {
+      width: 100%;
+      min-height: 2.75rem;
+      padding: .5rem .75rem;
+      border: 1px solid #cbd9cc;
+      border-radius: .625rem;
+      background: var(--surface);
+      color: var(--text);
+      font-size: .9375rem;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .summary {
+      display: grid;
+      grid-template-columns: minmax(0, 1.4fr) repeat(2, minmax(0, 1fr));
+      border-radius: 1rem;
+      background: radial-gradient(ellipse at right top, #2b583e, transparent 70%), #193d2b;
+      color: #fff;
+      overflow: hidden;
+    }
+
+    .metric { min-width: 0; padding: 1.25rem 1.5rem; }
+    .metric + .metric { border-left: 1px solid #ffffff29; }
+    .metric dt { color: #e1eae0; font-size: .875rem; }
+
+    .metric-value {
+      margin-top: .25rem;
+      font-size: clamp(1.5rem, 3.3vw, 2.375rem);
+      font-variant-numeric: tabular-nums;
+      font-weight: 680;
+      line-height: 1.15;
+      overflow-wrap: anywhere;
+    }
+
+    .metric:first-child .metric-value { color: var(--lime); }
+    .metric-note { display: block; color: #d3e2d5; margin-top: .5rem; font-size: .8125rem; }
+    .dashboard-section { margin-top: 1.875rem; }
+
+    .section-heading {
+      display: flex;
+      align-items: start;
+      justify-content: space-between;
+      gap: .75rem;
+      margin-bottom: .75rem;
+    }
+
+    h2 { font-size: 1.1875rem; line-height: 1.4; }
+    .section-heading p { margin-top: .2rem; color: var(--muted); font-size: .875rem; }
+
+    .pill {
+      flex: none;
+      display: inline-block;
+      padding: .2rem .55rem;
+      border-radius: 999px;
+      background: var(--light-green);
+      color: var(--green);
+      font-size: .8125rem;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .cards, .cycles, .expense-list, .legend { margin: 0; padding: 0; list-style: none; }
+
+    .cards {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 13.5rem), 1fr));
+      gap: .625rem;
+    }
+
+    .cycles { display: grid; gap: .625rem; }
+
+    .member-card, .cycle, .expense-list, .empty, .message {
+      border: 1px solid var(--line);
+      border-radius: .75rem;
+      background: var(--surface);
+    }
+
+    .member-card, .cycle { min-width: 0; padding: .875rem 1rem; }
+
+    .identity {
+      display: flex;
+      align-items: baseline;
+      flex-wrap: wrap;
+      gap: .2rem .45rem;
+      overflow-wrap: anywhere;
+    }
+
+    .identity::before {
+      content: "";
+      align-self: center;
+      flex: none;
+      width: .65rem;
+      height: .65rem;
+      border-radius: 50%;
+      background: var(--member-color);
+    }
+
+    .identity .points-label { color: var(--muted); font-size: .875rem; }
+
+    .member-amount {
+      margin-top: .2rem;
+      font-size: 1.375rem;
+      font-variant-numeric: tabular-nums;
+      font-weight: 680;
+      overflow-wrap: anywhere;
+    }
+
+    .cycle-title {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: .35rem .75rem;
+      margin-bottom: .625rem;
+    }
+
+    .cycle h3 { font-size: .9375rem; font-weight: 650; font-variant-numeric: tabular-nums; }
+    .cycle-title .pill { max-width: 100%; overflow-wrap: anywhere; }
+
+    .bars { display: grid; gap: .25rem; }
+
+    .bar {
+      display: flex;
+      height: 1.125rem;
+      overflow: hidden;
+      border-radius: 999px;
+      background: #edf1ec;
+    }
+
+    .bar-actual { height: .5625rem; }
+    .segment, .segment-fill { flex: 1 1 0%; min-width: 0; }
+    .segment { background: var(--member-color); }
+    .bar-actual .segment {
+      background-image: repeating-linear-gradient(45deg, rgba(255, 255, 255, .72) 0 .21rem, transparent .21rem .42rem);
+    }
+    .legend { display: flex; flex-wrap: wrap; gap: .3rem 1.15rem; margin-top: .55rem; font-size: .875rem; }
+    .legend li { max-width: 100%; }
+    .over-label {
+      padding: .05rem .45rem;
+      border-radius: 999px;
+      background: #faece7;
+      color: var(--error);
+      font-size: .75rem;
+    }
+    .cycle-empty, .usage-note { margin-top: .55rem; color: var(--muted); font-size: .875rem; }
+
+    .expense {
+      display: grid;
+      grid-template-columns: 6.75rem minmax(0, 1fr) auto;
+      align-items: baseline;
+      gap: .2rem .75rem;
+      padding: .75rem 1rem;
+      overflow-wrap: anywhere;
+    }
+
+    .expense + .expense { border-top: 1px solid var(--line); }
+    .expense time { color: var(--muted); font-size: .875rem; font-variant-numeric: tabular-nums; }
+    .expense strong { text-align: right; font-variant-numeric: tabular-nums; }
+
+    .empty, .message { padding: 1rem; color: var(--muted); }
+    .message [data-tone="error"] { color: var(--error); }
+
+    .unlock-form {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: end;
+      gap: .65rem;
+      max-width: 25rem;
+      margin-top: .75rem;
+    }
+
+    .unlock-field { display: grid; gap: .3rem; font-size: .875rem; }
+    .unlock-field input, .unlock-form button {
+      min-height: 2.5rem;
+      padding: .4rem .65rem;
+      border: 1px solid #cbd9cc;
+      border-radius: .5rem;
+      font-size: 1rem;
+    }
+    .unlock-field input { width: 100%; min-width: 0; color: var(--text); background: var(--surface); }
+    .unlock-form button { border-color: var(--green); background: var(--green); color: #fff; cursor: pointer; }
+    .unlock-form button:hover:not(:disabled) { background: #316144; }
+    .unlock-form button:disabled { opacity: .6; cursor: default; }
+
+    @media (max-width: 38rem) {
+      .wrap { width: min(100% - 1.5rem, 65rem); }
+      main { padding-top: 1.5rem; }
+      .intro { flex-direction: column; align-items: stretch; }
+      .summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .metric { padding: .85rem 1rem; }
+      .metric:first-child { grid-column: 1 / -1; border-bottom: 1px solid #ffffff29; }
+      .metric:nth-child(2) { border-left: 0; }
+      .cards { grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.75rem), 1fr)); }
+      .expense { grid-template-columns: minmax(0, 1fr) minmax(0, auto); }
+      .expense time { grid-row: 2; }
+      .expense strong { grid-column: 2; grid-row: 1 / span 2; }
+    }
+  </style>
+</head>
+<body>
+  <header class="site-header">
+    <div class="wrap">
+      <div class="brand">
+        <svg width="29" height="29" viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="11" fill="#dbedae"/>
+          <path d="M5 4a11 11 0 0 1 0 16M19 4a11 11 0 0 0 0 16" fill="none" stroke="#274d38" stroke-width="1.5"/>
+        </svg>
+        俱乐部账本
+      </div>
+      <a class="admin-link" href="./admin.html">管理员录入 <span aria-hidden="true">↗</span></a>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="intro">
+      <div>
+        <div class="title-line">
+          <h1>账单看板</h1>
+          <span id="sample" class="pill" hidden>示例数据</span>
+        </div>
+        <p>查看俱乐部的费用、用量额度与成员分摊。</p>
+      </div>
+      <label class="period-field" id="period-field" hidden>
+        <span>主要周期</span>
+        <select id="period" disabled><option>正在读取账本…</option></select>
+      </label>
+    </div>
+
+    <div id="message-panel" class="message">
+      <p id="message" role="status">正在读取账本…</p>
+      <form id="unlock-form" class="unlock-form" autocomplete="off" hidden>
+        <label class="unlock-field">
+          <span>账本密码</span>
+          <input id="unlock-password" type="password" required>
+        </label>
+        <button id="unlock-button" type="submit">解锁账本</button>
+      </form>
+    </div>
+    <noscript><p>请启用浏览器的 JavaScript 以查看账本。</p></noscript>
+
+    <div id="dashboard" hidden>
+      <dl class="summary" aria-label="主要周期概览">
+        <div class="metric">
+          <dt>费用合计</dt>
+          <dd class="metric-value" id="total-expenses"></dd>
+          <dd class="metric-note" id="expense-count"></dd>
+        </div>
+        <div class="metric">
+          <dt>总用量额度</dt>
+          <dd class="metric-value" id="total-points"></dd>
+          <dd class="metric-note" id="cycle-count"></dd>
+        </div>
+        <div class="metric">
+          <dt>参与成员</dt>
+          <dd class="metric-value" id="member-count"></dd>
+          <dd class="metric-note">本期获得用量额度的成员</dd>
+        </div>
+      </dl>
+
+      <section class="dashboard-section" aria-labelledby="settlement-heading">
+        <div class="section-heading">
+          <div>
+            <h2 id="settlement-heading">成员应付</h2>
+            <p>按每位成员在主要周期内累计获得的用量额度分摊。</p>
+          </div>
+        </div>
+        <ul class="cards" id="settlements"></ul>
+        <p id="settlement-empty" class="empty" hidden>本期暂无用量额度，费用待分摊。</p>
+      </section>
+
+      <section class="dashboard-section" aria-labelledby="cycles-heading">
+        <div class="section-heading">
+          <div>
+            <h2 id="cycles-heading">次要周期</h2>
+            <p>粗条为限额占比，细条纹条为实际用量，两条按同一比例尺对齐。</p>
+          </div>
+        </div>
+        <ul class="cycles" id="cycles"></ul>
+        <p id="cycles-empty" class="empty" hidden>本期暂无次要周期。</p>
+      </section>
+
+      <section class="dashboard-section" aria-labelledby="expenses-heading">
+        <div class="section-heading"><h2 id="expenses-heading">费用明细</h2></div>
+        <ul class="expense-list" id="expenses"></ul>
+        <p id="expenses-empty" class="empty" hidden>本期暂无费用记录。</p>
+      </section>
+    </div>
+  </main>
+
+  <script>
+    "use strict";
+
+    document.addEventListener("DOMContentLoaded", () => {
+      const get = id => document.getElementById(id);
+      const picker = get("period");
+      const dashboard = get("dashboard");
+      const unlockForm = get("unlock-form");
+      const unlockPassword = get("unlock-password");
+      const unlockButton = get("unlock-button");
+      const message = get("message");
+      const palette = ["#368357", "#4b78ba", "#d58c32", "#8661a2", "#b95771", "#38888d", "#897940", "#67788d"];
+      let periods = new Map();
+      let members = new Map();
+
+      function node(tag, className, text) {
+        const element = document.createElement(tag);
+        if (className) element.className = className;
+        if (text != null) element.textContent = text;
+        return element;
+      }
+
+      function identity(tag, memberId, detail) {
+        const member = members.get(memberId);
+        const label = node(tag, "identity");
+        label.style.setProperty("--member-color", member.color);
+        label.append(node("span", "", member.name), node("span", "points-label", detail));
+        return label;
+      }
+
+      function byMember(a, b) {
+        return members.get(a.memberId).order - members.get(b.memberId).order;
+      }
+
+      function memberCard(share, places) {
+        const card = node("li", "member-card");
+        card.append(identity("div", share.memberId, `${Billing.formatPoints(share.points, places, 2)} 美元`));
+        card.append(node("p", "member-amount", Billing.formatMoney(share.cents)));
+        return card;
+      }
+
+      // Segments are sized by flex-grow ratios out of a shared scale (max of quota and
+      // actual totals); the filler takes whatever share of the scale is not used up.
+      function fillBar(bar, allocations, pick, scale) {
+        if (scale === 0n) return;
+        let used = 0;
+        for (const row of allocations) {
+          const value = pick(row);
+          if (value === 0n) continue;
+          const grow = Number(value * 1_000_000_000n / scale);
+          used += grow;
+          const segment = node("span", "segment");
+          segment.style.flexGrow = String(grow);
+          segment.style.setProperty("--member-color", members.get(row.memberId).color);
+          bar.append(segment);
+        }
+        const filler = node("span", "segment-fill");
+        filler.style.flexGrow = String(1_000_000_000 - used);
+        bar.append(filler);
+      }
+
+      function cycleCard(cycle, places) {
+        const card = node("li", "cycle");
+        const heading = node("div", "cycle-title");
+        heading.append(node("h3", "", Billing.formatRange(cycle)));
+        heading.append(node("span", "pill", `${Billing.formatPoints(cycle.points, places, 2)} 美元`));
+
+        const allocations = [...cycle.allocations].sort(byMember);
+        const scale = cycle.actual > cycle.points ? cycle.actual : cycle.points;
+        const bars = node("div", "bars");
+        const quotaBar = node("div", "bar");
+        quotaBar.setAttribute("aria-hidden", "true");
+        fillBar(quotaBar, allocations, row => row.points, scale);
+        bars.append(quotaBar);
+        if (cycle.hasActual) {
+          const actualBar = node("div", "bar bar-actual");
+          actualBar.setAttribute("aria-hidden", "true");
+          fillBar(actualBar, allocations, row => row.actual ?? 0n, scale);
+          bars.append(actualBar);
+        }
+
+        card.append(heading, bars);
+        if (cycle.points === 0n) card.append(node("p", "cycle-empty", "本期暂无用量额度。"));
+        if (cycle.hasActual) {
+          const actualTotal = Billing.formatPoints(cycle.actual, places, 2);
+          const share = cycle.points > 0n ? `，为限额的 ${Billing.formatPercentage(cycle.actual, cycle.points)}` : "";
+          card.append(node("p", "usage-note", `实际合计 ${actualTotal} 美元${share}`));
+        }
+        if (allocations.length) {
+          const legend = node("ul", "legend");
+          for (const row of allocations) {
+            const points = Billing.formatPoints(row.points, places, 2);
+            const percentage = Billing.formatPercentage(row.points, cycle.points);
+            const item = identity("li", row.memberId, `${points} 美元 · ${percentage}`);
+            if (cycle.hasActual) {
+              if (row.actual === undefined) {
+                item.append(node("span", "points-label", "实际 —"));
+              } else {
+                item.append(node("span", "points-label", `实际 ${Billing.formatPoints(row.actual, places, 2)} 美元`));
+                if (row.actual > row.points) item.append(node("span", "over-label", "超出限额"));
+              }
+            }
+            legend.append(item);
+          }
+          card.append(legend);
+        }
+        return card;
+      }
+
+      function expenseRow(expense) {
+        const row = node("li", "expense");
+        const date = node("time", "", Billing.formatDate(expense.date));
+        date.dateTime = expense.date;
+        row.append(date, node("span", "", expense.description), node("strong", "", Billing.formatMoney(expense.cents)));
+        return row;
+      }
+
+      function populateList(id, emptyId, items) {
+        const list = get(id);
+        list.replaceChildren(...items);
+        list.hidden = items.length === 0;
+        get(emptyId).hidden = items.length !== 0;
+      }
+
+      function renderPeriod() {
+        const { places, cycles, expenses, cents, points, shares } = Billing.summarize(periods.get(picker.value));
+        get("total-expenses").textContent = Billing.formatMoney(cents);
+        get("expense-count").textContent = `${expenses.length} 笔费用`;
+        get("total-points").textContent = `${Billing.formatPoints(points, places, 2)} 美元`;
+        get("cycle-count").textContent = `${cycles.length} 个次要周期`;
+        get("member-count").textContent = `${shares.length} 人`;
+        populateList("settlements", "settlement-empty", shares.sort(byMember).map(share => memberCard(share, places)));
+        populateList("cycles", "cycles-empty", cycles.map(cycle => cycleCard(cycle, places)));
+        populateList("expenses", "expenses-empty", expenses.map(expenseRow));
+      }
+
+      function setMessage(text, tone = "") {
+        message.textContent = text;
+        message.dataset.tone = tone;
+      }
+
+      function setUnlockBusy(busy) {
+        unlockPassword.disabled = busy;
+        unlockButton.disabled = busy;
+      }
+
+      function showMessage(text) {
+        periods.clear();
+        members.clear();
+        for (const id of ["total-expenses", "expense-count", "total-points", "cycle-count", "member-count", "settlements", "cycles", "expenses"]) {
+          get(id).replaceChildren();
+        }
+        picker.replaceChildren(new Option("暂无可选周期"));
+        picker.disabled = true;
+        get("period-field").hidden = true;
+        get("sample").hidden = true;
+        dashboard.hidden = true;
+        get("message-panel").hidden = false;
+        setMessage(text);
+        unlockForm.hidden = true;
+        unlockPassword.value = "";
+        setUnlockBusy(false);
+      }
+
+      function openLedger(ledger) {
+        if (!ledger.periods.length) {
+          showMessage("暂无主要周期。在管理员页面录入并保存后会在这里显示。");
+          return;
+        }
+
+        get("sample").hidden = !ledger.sample;
+        const newestFirst = [...ledger.periods].sort((a, b) => Billing.byDateRange(b, a));
+        periods = new Map(newestFirst.map(period => [period.id, period]));
+        const names = Billing.memberLabels(ledger.members);
+        members = new Map(ledger.members.map(({ id }, index) => {
+          const color = palette[index] || `hsl(${Math.round(index * 137.5) % 360} 48% 45%)`;
+          return [id, { name: names.get(id), color, order: index }];
+        }));
+        picker.replaceChildren(...newestFirst.map(period => new Option(Billing.formatRange(period), period.id)));
+        renderPeriod();
+        picker.disabled = false;
+        get("period-field").hidden = false;
+        unlockForm.hidden = true;
+        get("message-panel").hidden = true;
+        dashboard.hidden = false;
+      }
+
+      // The ledger is served by the backend; a viewer password (if the server
+      // has one configured) is checked server-side before the data is returned.
+      async function loadLedger() {
+        let response;
+        try {
+          response = await fetch("api/ledger", { cache: "no-store" });
+        } catch {
+          showMessage("无法连接服务器，请稍后重试。");
+          return;
+        }
+        if (response.status === 401) {
+          const info = await response.json().catch(() => null);
+          if (info?.error === "viewer_password_required") {
+            showMessage("本账本需要共享密码查看。");
+            unlockForm.hidden = false;
+            unlockPassword.focus();
+            return;
+          }
+          showMessage("会话已过期，请刷新页面重试。");
+          return;
+        }
+        if (!response.ok) {
+          const info = await response.json().catch(() => null);
+          showMessage(`账本无法加载：${info?.error || `HTTP ${response.status}`}`);
+          return;
+        }
+        try {
+          openLedger(Billing.readLedger(await response.json()));
+        } catch (error) {
+          showMessage(`账本数据无效：${error.message}`);
+        }
+      }
+
+      picker.addEventListener("change", renderPeriod);
+      unlockForm.addEventListener("submit", async event => {
+        event.preventDefault();
+        if (unlockForm.hidden || unlockButton.disabled) return;
+        const password = unlockPassword.value;
+        unlockPassword.value = "";
+        setUnlockBusy(true);
+        setMessage("正在解锁…");
+        try {
+          const response = await fetch("api/viewer/unlock", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ password }),
+          });
+          if (response.status === 429) {
+            setMessage("尝试次数过多，请稍后再试。", "error");
+            return;
+          }
+          if (!response.ok) {
+            setMessage("密码不正确。", "error");
+            return;
+          }
+          await loadLedger();
+          if (!picker.disabled) picker.focus();
+        } catch {
+          setMessage("无法连接服务器。", "error");
+        } finally {
+          setUnlockBusy(false);
+          if (!unlockForm.hidden) unlockPassword.focus();
+        }
+      });
+
+      loadLedger();
+    });
+  </script>
+</body>
+</html>
