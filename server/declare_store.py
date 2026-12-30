@@ -105,9 +105,13 @@ class DeclareStore:
 
     # ---- 具体操作 ----
 
-    def set_declaration(self, username: str, values: list, updated_at: str) -> None:
+    def set_declaration(self, username: str, values: list, updated_at: str, member_id=None) -> None:
         def mutate(data):
-            data["declarations"][username] = {"values": values, "updatedAt": updated_at}
+            data["declarations"][username] = {
+                "values": values,
+                "updatedAt": updated_at,
+                "memberId": member_id,  # 元数据：用于结果展示时对齐账本成员配色
+            }
 
         self.update(mutate)
 

@@ -97,6 +97,15 @@ class _PublishSettingsBody(BaseModel):
     publishHourLocal: int = Field(ge=0, le=23)
 
 
+def _attach_member_ids(result: dict, declarations: dict) -> dict:
+    """给优化结果附加 username → memberId 映射（纯展示元数据：对齐账本成员配色）。"""
+    member_ids = {}
+    for username, entry in declarations.items():
+        if isinstance(entry, dict) and entry.get("memberId"):
+            member_ids[username] = entry["memberId"]
+    return {**result, "memberIds": member_ids}
+
+
 def _env_flag(name: str, default: bool = True) -> bool:
     raw = os.environ.get(name)
     if raw is None or not raw.strip():
@@ -257,6 +266,7 @@ def create_app(
         if not data["declarations"]:
             return None
         result = optimize_declarations(declaration_values(data["declarations"]))
+        result = _attach_member_ids(result, data["declarations"])
         published_at = datetime.now().astimezone().isoformat(timespec="seconds")
         declare_store.publish(
             result=result, inputs=data["declarations"], published_at=published_at, trigger=trigger)
@@ -579,7 +589,8 @@ def create_app(
         except DeclarationError as exc:
             return JSONResponse({"error": str(exc)}, status_code=400)
         updated_at = datetime.now().astimezone().isoformat(timespec="seconds")
-        declare_store.set_declaration(user["username"], values, updated_at)
+        declare_store.set_declaration(
+            user["username"], values, updated_at, member_id=user.get("memberId"))
         return {"ok": True, "declaration": {"values": values, "updatedAt": updated_at}}
 
     # ---- 用量申报（管理端） ----
@@ -592,11 +603,14 @@ def create_app(
         draft = None
         if data["declarations"]:
             try:
-                draft = optimize_declarations(declaration_values(data["declarations"]))
+                draft = _attach_member_ids(
+                    optimize_declarations(declaration_values(data["declarations"])),
+                    data["declarations"],
+                )
             except DeclarationError as exc:
                 draft = {"error": str(exc)}
         return {
-            "users": [user for user in users_store.list_users() if user["role"] == "member"],
+            "users": users_store.list_users(),
             "declarations": data["declarations"],
             "draft": draft,
             "published": data["published"],

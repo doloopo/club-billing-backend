@@ -147,6 +147,45 @@
     .values-list { list-style: none; margin: .35rem 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: .2rem .6rem; font-size: .8125rem; font-variant-numeric: tabular-nums; }
     .values-list b { font-weight: 400; color: var(--muted); }
 
+    .result-list { display: grid; gap: .55rem; margin-top: .6rem; }
+    .result-row {
+      display: grid;
+      grid-template-columns: minmax(5.5rem, 10rem) minmax(0, 1fr) auto;
+      align-items: center;
+      gap: .4rem .7rem;
+    }
+
+    .result-row.self .result-identity { font-weight: 650; }
+    .result-identity {
+      display: flex;
+      align-items: center;
+      gap: .45rem;
+      min-width: 0;
+      font-size: .875rem;
+      overflow-wrap: anywhere;
+    }
+
+    .result-identity::before {
+      content: "";
+      flex: none;
+      width: .65rem;
+      height: .65rem;
+      border-radius: 50%;
+      background: var(--member-color, #97a8a0);
+    }
+
+    /* 与账单看板同款的水平比例条 */
+    .result-bar {
+      display: flex;
+      height: 1.125rem;
+      overflow: hidden;
+      border-radius: 999px;
+      background: #edf1ec;
+    }
+
+    .result-bar .segment { flex: none; height: 100%; min-width: 0; background: var(--member-color, #97a8a0); }
+    .result-num { text-align: right; font-size: .875rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
     dialog.panel { width: min(100% - 1.5rem, 24rem); color: var(--text); }
     dialog.panel::backdrop { background: #182c2166; }
     dialog form { display: grid; gap: .65rem; }
@@ -158,6 +197,8 @@
       .wrap { width: min(100% - 1.5rem, 65rem); }
       main { padding-top: 1.5rem; }
       .account-form .row { grid-template-columns: minmax(0, 1fr); }
+      .result-row { grid-template-columns: minmax(5.5rem, 1fr) auto; }
+      .result-bar { grid-column: 1 / -1; }
     }
   </style>
 </head>
@@ -172,8 +213,9 @@
         俱乐部账本
       </div>
       <div class="header-links">
-        <a class="back-link" href="./declare.html"><span aria-hidden="true">→</span> 申报面板</a>
-        <a class="back-link" href="./index.html"><span aria-hidden="true">←</span> 返回看板</a>
+        <a class="back-link" href="./declare.html">申报面板</a>
+        <a class="back-link" href="./admin.html">管理员录入</a>
+        <a class="back-link" href="./index.html">返回看板</a>
       </div>
     </div>
   </header>

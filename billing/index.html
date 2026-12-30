@@ -61,6 +61,7 @@
     }
 
     .admin-link:hover { text-decoration: underline; }
+    .header-links { display: flex; align-items: center; gap: .75rem; flex-wrap: wrap; }
     main { padding-block: 2.5rem 3rem; }
 
     .intro {
@@ -291,7 +292,11 @@
         </svg>
         俱乐部账本
       </div>
-      <a class="admin-link" href="./admin.html">管理员录入 <span aria-hidden="true">↗</span></a>
+      <div class="header-links">
+        <a class="admin-link" href="./declare.html">申报用量</a>
+        <a class="admin-link" href="./admin.html">账单管理员</a>
+        <a class="admin-link" href="./declare-admin.html">申报管理</a>
+      </div>
     </div>
   </header>
 

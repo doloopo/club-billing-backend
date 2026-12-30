@@ -43,13 +43,24 @@
   let me = null;
   let overview = null;
   let ledgerMembers = []; // [{id, name}]
+  let memberColors = new Map(); // memberId -> 看板配色（按账本成员顺序）
   let resetTarget = null;
+
+  // 与账单看板（index.html）完全一致的颜色逻辑：按账本成员顺序取色板。
+  const PALETTE = ["#368357", "#4b78ba", "#d58c32", "#8661a2", "#b95771", "#38888d", "#897940", "#67788d"];
 
   function node(tag, className, text) {
     const element = document.createElement(tag);
     if (className) element.className = className;
-    if (text != null) element.textContent = text;
+    if (text != null) {
+      if (text instanceof Node) element.append(text);
+      else element.textContent = text;
+    }
     return element;
+  }
+
+  function colorForIndex(index) {
+    return PALETTE[index] || `hsl(${Math.round(index * 137.5) % 360} 48% 45%)`;
   }
 
   function fmtPct(value) {
@@ -100,18 +111,6 @@
     return table;
   }
 
-  function resultRows(result) {
-    return (result.participants || []).map(username => {
-      const row = node("tr", username === (me && me.username) ? "self" : "");
-      row.append(
-        node("td", "", username),
-        node("td", "num", `${result.q ? result.q[username] : 0}%`),
-        node("td", "num", fmtPct((result.satisfaction || {})[username])),
-      );
-      return row;
-    });
-  }
-
   function summaryChips(result, extraLabel, extraValue) {
     const chips = node("p", "summary-chips");
     chips.append(
@@ -123,6 +122,33 @@
       chips.append(node("span", "", extraLabel), node("b", "", extraValue));
     }
     return chips;
+  }
+
+  // 与账单看板相似的水平比例条：条长 = 分配比例，行首色点对齐账本成员配色。
+  function resultList(result) {
+    const wrap = node("div", "result-list");
+    const participants = result.participants || [];
+    const sorted = [...participants].sort();
+    for (const username of participants) {
+      const memberId = result.memberIds ? result.memberIds[username] : null;
+      const color = (memberId && memberColors.get(memberId)) || colorForIndex(sorted.indexOf(username));
+      const row = node("div", username === (me && me.username) ? "result-row self" : "result-row");
+      const identity = node("span", "result-identity", username);
+      identity.style.setProperty("--member-color", color);
+      const bar = node("div", "result-bar");
+      const segment = node("div", "segment");
+      const q = (result.q || {})[username] || 0;
+      segment.style.width = `${q}%`;
+      segment.style.setProperty("--member-color", color);
+      bar.append(segment);
+      row.append(
+        identity,
+        bar,
+        node("span", "result-num", `${q}% · 满意度 ${fmtPct((result.satisfaction || {})[username])}`),
+      );
+      wrap.append(row);
+    }
+    return wrap;
   }
 
   // ---- 渲染 ----
@@ -139,10 +165,7 @@
       return;
     }
     draftBody.append(summaryChips(draft));
-    draftBody.append(buildTable(
-      [["用户", ""], ["分配比例", "num"], ["所得满意度", "num"]],
-      resultRows(draft),
-    ));
+    draftBody.append(resultList(draft));
   }
 
   function renderPublished() {
@@ -156,10 +179,7 @@
       `公布于 ${fmtTime(published.at)} · ${published.trigger === "auto" ? "定时发布" : "管理员手动发布"}`));
     publishedBody.append(summaryChips(published.result, "快照申报份数",
       String(Object.keys(published.inputs || {}).length)));
-    publishedBody.append(buildTable(
-      [["用户", ""], ["分配比例", "num"], ["所得满意度", "num"]],
-      resultRows(published.result),
-    ));
+    publishedBody.append(resultList(published.result));
   }
 
   function renderHistory() {
@@ -332,8 +352,10 @@
       if (!response.ok) return;
       const data = await response.json();
       ledgerMembers = (data.ledger && data.ledger.members) || [];
+      memberColors = new Map(ledgerMembers.map((member, index) => [member.id, colorForIndex(index)]));
     } catch {
       ledgerMembers = [];
+      memberColors = new Map();
     }
   }
 

@@ -5,7 +5,7 @@ import pytest
 from conftest import ADMIN_PASSWORD, create_member, login, make_client
 
 MEMBER_PASSWORD = "member-pass-1"
-GOOD_CC = [90, 90, 90, 90, 90, 90, 90, 90, 90, 90, 90, 90, 90, 90, 90, 90, 90, 90, 90, 90, 90]
+GOOD_CC = [90] * 20 + [100]
 GOOD_JRY = [1, 2, 3, 4, 5, 8, 12, 18, 26, 36, 48, 60, 70, 78, 84, 88, 92, 95, 97, 99, 100]
 
 
@@ -71,9 +71,16 @@ def test_declare_rejects_bad_values(members, tmp_path):
 def test_declare_overwrites_previous(members, tmp_path):
     cc = member_session(tmp_path, "cc")
     assert declare(cc, GOOD_CC).status_code == 200
-    changed = [80] * 21
+    changed = [80] * 20 + [100]
     assert declare(cc, changed).status_code == 200
     assert cc.get("/api/declare/me").json()["declaration"]["values"] == changed
+
+
+def test_declare_rejects_without_full_satisfaction(members, tmp_path):
+    cc = member_session(tmp_path, "cc")
+    response = declare(cc, [50] * 21)
+    assert response.status_code == 400
+    assert "100%" in response.json()["error"]
 
 
 # ---- 优化与发布 ----
@@ -83,8 +90,12 @@ def test_admin_overview_and_draft(members, tmp_path):
     declare(member_session(tmp_path, "jry"), GOOD_JRY)
 
     overview = members.get("/api/admin/declare/overview").json()
-    assert [user["username"] for user in overview["users"]] == ["cc", "jry"]
+    # 全部账户（含管理员）都返回，管理员账户从此可在面板中管理
+    assert {user["username"] for user in overview["users"]} == {"admin", "cc", "jry"}
+    assert [user["username"] for user in overview["users"] if user["role"] == "member"] == ["cc", "jry"]
     assert overview["settings"]["publishHourLocal"] == 12
+    # 申报记录带上 memberId（展示配色用的元数据）
+    assert overview["declarations"]["cc"]["memberId"] == "member-1"
     draft = overview["draft"]
     assert draft["participants"] == ["cc", "jry"]
     assert sum(draft["q"].values()) == 100
@@ -107,6 +118,7 @@ def test_publish_flow_and_member_visibility(members, tmp_path):
     data = published.json()["published"]
     assert data["trigger"] == "manual"
     assert data["result"]["participants"] == ["cc", "jry"]
+    assert data["result"]["memberIds"] == {"cc": "member-1", "jry": "member-2"}
     assert "inputs" in data
 
     # 成员看到公布结果，但看不到 inputs（他人原始申报）
@@ -225,6 +237,13 @@ def test_user_management_flow(tmp_path):
     created = client.post("/api/admin/users", json={
         "username": "cc", "password": MEMBER_PASSWORD, "role": "member", "memberId": "member-1"})
     assert created.status_code == 200
+
+    # 管理员账户同样可以创建，并在账户列表中出现（回归：此前 overview 只回成员账户）
+    admin_created = client.post("/api/admin/users", json={
+        "username": "root2", "password": MEMBER_PASSWORD, "role": "admin"})
+    assert admin_created.status_code == 200
+    overview = client.get("/api/admin/declare/overview").json()
+    assert {user["username"] for user in overview["users"]} >= {"cc", "root2", "admin"}
 
     duplicate = client.post("/api/admin/users", json={
         "username": "CC", "password": MEMBER_PASSWORD, "role": "member", "memberId": "member-1"})

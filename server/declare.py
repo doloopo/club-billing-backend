@@ -41,7 +41,7 @@ class DeclarationError(Exception):
 
 
 def validate_declaration(values) -> list:
-    """校验并规范化一份申报：恰好 21 个 1-100 的整数百分比。"""
+    """校验并规范化一份申报：恰好 21 个 1-100 的整数百分比，且至少一个 100%。"""
     if not isinstance(values, list) or len(values) != KNOT_COUNT:
         raise DeclarationError(f"申报必须包含 {KNOT_COUNT} 个满意度节点。")
     result = []
@@ -58,6 +58,8 @@ def validate_declaration(values) -> list:
         if value is None or not 1 <= value <= 100:
             raise DeclarationError(f"用量比例 {index * 5}% 的满意度必须是 1-100 的整数。")
         result.append(value)
+    if 100 not in result:
+        raise DeclarationError("至少要有一个用量比例的满意度为 100%。")
     return result
 
 

@@ -20,7 +20,6 @@
   const loginPassword = get("login-password");
   const loginButton = get("login-button");
   const loginStatus = get("login-status");
-  const adminLink = get("admin-link");
   const helloLine = get("hello-line");
   const notice = get("notice");
   const logoutButton = get("logout-button");
@@ -28,6 +27,7 @@
   const declareState = get("declare-state");
   const chart = get("chart");
   const submitButton = get("submit-button");
+  const clearButton = get("clear-button");
   const saveStatus = get("save-status");
   const publishedPanel = get("published-panel");
   const publishedMeta = get("published-meta");
@@ -38,19 +38,51 @@
   let savedValues = null; // 服务器上已保存的值；null 表示从未提交过
   let savedUpdatedAt = null;
   let submitting = false;
+  let ledgerColors = null; // memberId -> 看板配色（账本可读时才有）
   const bars = []; // 121 个 bar 元素，index = 百分比点
+
+  // 与账单看板（index.html）完全一致的颜色逻辑：按账本成员顺序取色板。
+  const PALETTE = ["#368357", "#4b78ba", "#d58c32", "#8661a2", "#b95771", "#38888d", "#897940", "#67788d"];
 
   function node(tag, className, text) {
     const element = document.createElement(tag);
     if (className) element.className = className;
-    if (text != null) element.textContent = text;
+    if (text != null) {
+      if (text instanceof Node) element.append(text);
+      else element.textContent = text;
+    }
     return element;
   }
 
   function defaultValues() {
-    // 默认曲线：满意度 ≈ 自己拿到的比例（0% 处夹到最小值 1%）。
-    return Array.from({ length: KNOT_COUNT }, (_, index) =>
-      Math.min(MAX_VALUE, Math.max(MIN_VALUE, index * KNOT_STEP)));
+    // 默认曲线：50% 用量处完全满意，其余都是 1%。
+    return Array.from({ length: KNOT_COUNT }, (_, index) => (index === 10 ? 100 : 1));
+  }
+
+  function colorForIndex(index) {
+    return PALETTE[index] || `hsl(${Math.round(index * 137.5) % 360} 48% 45%)`;
+  }
+
+  async function loadLedgerColors() {
+    // 尽力对齐看板配色：账本可读（未设看板共享密码）时按成员顺序取色；否则回退。
+    try {
+      const response = await fetch("api/ledger", { cache: "no-store" });
+      if (!response.ok) return;
+      const data = await response.json();
+      const map = new Map();
+      (data.members || []).forEach((member, index) => map.set(member.id, colorForIndex(index)));
+      ledgerColors = map;
+    } catch {
+      ledgerColors = null;
+    }
+  }
+
+  function colorForUser(username, memberIds, participants) {
+    const memberId = memberIds ? memberIds[username] : null;
+    if (ledgerColors && memberId && ledgerColors.has(memberId)) return ledgerColors.get(memberId);
+    // 回退：按参与者用户名排序着色（稳定，但可能与看板不同）。
+    const sorted = [...participants].sort();
+    return colorForIndex(sorted.indexOf(username));
   }
 
   function clamp(value, low, high) {
@@ -202,28 +234,25 @@
     );
     publishedBody.append(chips);
 
-    const table = node("table");
-    const head = node("tr");
-    for (const label of ["用户", "分配比例", "所得满意度"]) {
-      const cell = node("th", label === "用户" ? "" : "num", label);
-      cell.scope = "col";
-      head.append(cell);
+    // 与账单看板相似的水平比例条：条长 = 分配比例，行首色点对齐看板成员配色。
+    const list = node("div", "result-list");
+    const participants = result.participants || [];
+    for (const username of participants) {
+      const q = (result.q || {})[username] ?? 0;
+      const satisfaction = (result.satisfaction || {})[username] ?? 0;
+      const color = colorForUser(username, result.memberIds, participants);
+      const row = node("div", username === (me && me.username) ? "result-row self" : "result-row");
+      const identity = node("span", "result-identity", username);
+      identity.style.setProperty("--member-color", color);
+      const bar = node("div", "result-bar");
+      const segment = node("div", "segment");
+      segment.style.width = `${q}%`;
+      segment.style.setProperty("--member-color", color);
+      bar.append(segment);
+      row.append(identity, bar, node("span", "result-num", `${q}% · 满意度 ${fmtPct(satisfaction)}`));
+      list.append(row);
     }
-    const thead = node("thead");
-    thead.append(head);
-    table.append(thead);
-    const tbody = node("tbody");
-    for (const username of result.participants || []) {
-      const row = node("tr", username === (me && me.username) ? "self" : "");
-      row.append(
-        node("td", "", username),
-        node("td", "num", `${result.q ? result.q[username] : 0}%`),
-        node("td", "num", fmtPct((result.satisfaction || {})[username] ?? 0)),
-      );
-      tbody.append(row);
-    }
-    table.append(tbody);
-    publishedBody.append(table);
+    publishedBody.append(list);
   }
 
   // ---- 数据加载与提交 ----
@@ -253,7 +282,7 @@
       return;
     }
     me = await response.json();
-    enterLoggedIn();
+    await enterLoggedIn();
   }
 
   function enterLoggedOut() {
@@ -264,11 +293,10 @@
     loginUsername.focus();
   }
 
-  function enterLoggedIn() {
+  async function enterLoggedIn() {
     loginSection.hidden = true;
     appSection.hidden = false;
     showNotice("");
-    adminLink.hidden = me.role !== "admin";
     helloLine.textContent = `已登录：${me.username}。`;
 
     const declaration = me.declaration;
@@ -289,6 +317,7 @@
       showNotice("当前账户未绑定成员，只能查看公布结果；如需申报请联系管理员。", "error");
     }
     renderChart();
+    await loadLedgerColors();
     renderPublished(me.published);
   }
 
@@ -332,8 +361,19 @@
     }
   });
 
+  clearButton.addEventListener("click", () => {
+    if (submitting || !me || !me.memberId) return;
+    values = values.map(() => MIN_VALUE);
+    renderChart();
+  });
+
   submitButton.addEventListener("click", async () => {
     if (submitButton.disabled || submitting) return;
+    if (!values.includes(100)) {
+      saveStatus.dataset.tone = "error";
+      saveStatus.textContent = "至少要有一个用量比例的满意度为 100%。";
+      return;
+    }
     submitting = true;
     submitButton.disabled = true;
     saveStatus.dataset.tone = "";

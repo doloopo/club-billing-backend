@@ -45,6 +45,7 @@
     .site-header .wrap { justify-content: space-between; min-height: 3.875rem; }
     .brand { font-weight: 690; }
     .brand svg { flex: none; }
+    .header-links { display: flex; align-items: center; gap: .75rem; flex-wrap: wrap; }
     .back-link { padding-block: .5rem; color: var(--green); font-size: .875rem; text-decoration: none; }
     .back-link:hover { text-decoration: underline; }
     main { padding-block: 2.5rem 3rem; }
@@ -62,7 +63,7 @@
     h2 { font-size: 1.125rem; }
     h3 { font-size: 1rem; }
     .intro p { margin-top: .55rem; }
-    .actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+    .actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
 
     .button, .link-button {
       min-height: 2.375rem;
@@ -241,6 +242,9 @@
     .sync-panel { margin-top: .875rem; }
     .sync-choice { display: flex; align-items: center; gap: .4rem; min-height: 2.25rem; color: var(--text); font-size: 1rem; }
     .sync-choice input { accent-color: var(--green); }
+    /* .field input 的输入框样式不应套在复选框上（会拉成带边框的大方块） */
+    .field input[type="checkbox"] { width: auto; min-height: 0; border: 0; padding: 0; accent-color: var(--green); }
+    .sync-choice-cell { align-self: end; }
     .sync-auto { margin-top: .55rem; }
     .sync-auto > summary { cursor: pointer; color: var(--green); font-size: .875rem; }
     .sync-auto .fields { margin-top: .55rem; }
@@ -285,7 +289,11 @@
         </svg>
         俱乐部账本
       </div>
-      <a class="back-link" href="./index.html"><span aria-hidden="true">←</span> 返回看板</a>
+      <div class="header-links">
+        <a class="back-link" href="./index.html">返回看板</a>
+        <a class="back-link" href="./declare.html">用量申报</a>
+        <a class="back-link" href="./declare-admin.html">申报管理</a>
+      </div>
     </div>
   </header>
 
@@ -293,7 +301,7 @@
     <div class="intro">
       <div>
         <h1>管理员录入</h1>
-        <p class="muted">账本保存在服务器上：编辑后点击「保存到看板」即时生效。导入/导出文件用作备份与迁移；看板共享密码、管理员密码由服务器的环境变量配置。</p>
+        <p class="muted">账本保存在服务器上：编辑后点击「保存到看板」即时生效。导入/导出文件用作备份与迁移；登录账户在「申报管理」面板维护。</p>
       </div>
       <div class="actions">
         <span class="muted" id="whoami" hidden></span>
@@ -352,7 +360,7 @@
           <span>目标次要周期（留空自动选择）</span>
           <input id="sync-cycle" type="number" min="1" placeholder="自动" disabled>
         </label>
-        <div class="field">
+        <div class="field sync-choice-cell">
           <span>&nbsp;</span>
           <label class="sync-choice"><input id="sync-no-extend" type="checkbox" disabled><span>禁止自动顺延周期</span></label>
         </div>

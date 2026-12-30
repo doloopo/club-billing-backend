@@ -19,10 +19,18 @@ GOOD = [30, 35, 40, 45, 50, 55, 60, 65, 70, 75, 80, 85, 88, 90, 92, 94, 96, 97, 
 
 # ---- validate_declaration ----
 
+def test_validate_requires_one_full_satisfaction():
+    with pytest.raises(DeclarationError, match="100%"):
+        validate_declaration([50] * 21)
+    with pytest.raises(DeclarationError, match="100%"):
+        validate_declaration([1] * 21)
+    assert validate_declaration([1] * 20 + [100]) == [1] * 20 + [100]
+
 def test_validate_accepts_ints_and_int_like():
-    assert validate_declaration(list(range(1, 22))) == list(range(1, 22))
-    assert validate_declaration([1.0] * 21) == [1] * 21
-    assert validate_declaration(["5"] * 21) == [5] * 21
+    values = list(range(1, 21)) + [100]
+    assert validate_declaration(values) == values
+    assert validate_declaration([1.0] * 20 + [100.0]) == [1] * 20 + [100]
+    assert validate_declaration(["5"] * 20 + ["100"]) == [5] * 20 + [100]
 
 
 def test_validate_rejects_bad_input():
@@ -58,8 +66,8 @@ def test_interpolate_stays_in_declared_range():
 
 
 def test_interpolate_constant():
-    curve = interpolate_declaration([50] * 21)
-    assert all(value == pytest.approx(0.5) for value in curve)
+    curve = interpolate_declaration([100] * 21)
+    assert all(value == pytest.approx(1.0) for value in curve)
 
 
 # ---- _dp_maximize 对照暴力搜索 ----
@@ -132,7 +140,7 @@ def test_optimize_identical_curves_split_equally():
 
 def test_optimize_prefers_user_with_steeper_early_gain():
     # 甲在前 25% 就很满意（之后几乎不涨），乙要更多才有满意度 → 甲应该让出额度
-    a = [v for v in (99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99)]
+    a = [99] * 20 + [100]
     b = [v for v in (1, 2, 3, 4, 5, 8, 12, 18, 26, 36, 48, 60, 70, 78, 84, 88, 92, 95, 97, 99, 100)]
     result = optimize_declarations({"a": a, "b": b})
     assert result["q"]["a"] < result["q"]["b"]

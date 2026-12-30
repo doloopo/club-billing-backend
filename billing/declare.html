@@ -161,12 +161,44 @@
     .save-status { color: var(--muted); font-size: .875rem; }
     .save-status[data-tone="error"] { color: var(--error); }
 
-    table { width: 100%; border-collapse: collapse; font-size: .875rem; }
-    th, td { text-align: left; padding: .3rem .45rem; border-top: 1px solid var(--line); }
-    th:first-child, td:first-child { border-top: 0; }
-    th { color: var(--muted); font-weight: 600; }
-    td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
-    tr.self td { background: var(--light-green); }
+    .result-list { display: grid; gap: .55rem; margin-top: .6rem; }
+    .result-row {
+      display: grid;
+      grid-template-columns: minmax(5.5rem, 10rem) minmax(0, 1fr) auto;
+      align-items: center;
+      gap: .4rem .7rem;
+    }
+
+    .result-row.self .result-identity { font-weight: 650; }
+    .result-identity {
+      display: flex;
+      align-items: center;
+      gap: .45rem;
+      min-width: 0;
+      font-size: .875rem;
+      overflow-wrap: anywhere;
+    }
+
+    .result-identity::before {
+      content: "";
+      flex: none;
+      width: .65rem;
+      height: .65rem;
+      border-radius: 50%;
+      background: var(--member-color, #97a8a0);
+    }
+
+    /* 与账单看板同款的水平比例条 */
+    .result-bar {
+      display: flex;
+      height: 1.125rem;
+      overflow: hidden;
+      border-radius: 999px;
+      background: #edf1ec;
+    }
+
+    .result-bar .segment { flex: none; height: 100%; min-width: 0; background: var(--member-color, #97a8a0); }
+    .result-num { text-align: right; font-size: .875rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
 
     .summary-chips { display: flex; flex-wrap: wrap; gap: .5rem 1.25rem; margin-top: .55rem; }
     .summary-chips b { font-variant-numeric: tabular-nums; }
@@ -182,6 +214,8 @@
       .wrap { width: min(100% - 1.5rem, 65rem); }
       main { padding-top: 1.5rem; }
       .chart { height: 17rem; }
+      .result-row { grid-template-columns: minmax(5.5rem, 1fr) auto; }
+      .result-bar { grid-column: 1 / -1; }
     }
   </style>
 </head>
@@ -196,8 +230,9 @@
         俱乐部账本
       </div>
       <div class="header-links">
-        <a class="back-link" id="admin-link" href="./declare-admin.html" hidden><span aria-hidden="true">→</span> 申报管理</a>
-        <a class="back-link" href="./index.html"><span aria-hidden="true">←</span> 返回看板</a>
+        <a class="back-link" href="./index.html">账单看板</a>
+        <a class="back-link" href="./admin.html">管理员录入</a>
+        <a class="back-link" href="./declare-admin.html">申报管理员</a>
       </div>
     </div>
   </header>
@@ -244,6 +279,7 @@
             横轴是<strong>你自己的用量比例</strong>（占当期总用量的百分比），纵轴是满意度（1%-100%）。
             拖动 21 根粗条（或选中后用方向键微调）申报 0%、5%、…、100% 共 21 个点的满意度；
             粗条之间的细条是系统按单调三次插值（PCHIP）自动补出的中间值，不需要你填写。
+            提交时要求<strong>至少有一个用量比例的满意度为 100%</strong>。
           </p>
           <div class="chart-block">
             <div class="chart" id="chart" role="group" aria-label="满意度申报图：21 根可调粗条，中间为插值细条"></div>
@@ -253,6 +289,7 @@
           </div>
           <div class="chart-actions">
             <button class="button primary" id="submit-button" type="button">提交申报</button>
+            <button class="button" id="clear-button" type="button">清空申报</button>
             <span class="save-status" id="save-status" role="status"></span>
           </div>
         </section>
