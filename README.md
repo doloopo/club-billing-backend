@@ -123,18 +123,9 @@ python3 -m pytest -q          # 运行测试
 
 ## 发布镜像到 GHCR（GitHub Actions 自动构建）
 
-镜像地址 `ghcr.io/owner/club-billing`，先把两处 `owner` 占位符替换成你的
-GitHub 用户名或组织名（**必须全小写**）：`.github/workflows/docker.yml` 和
-`docker-compose.yml`。
-
-```bash
-# 首次推送到 GitHub（仓库建议命名为 club-billing，名字可自定）
-git remote add origin git@github.com:<你的用户名>/<仓库名>.git
-git push -u origin main
-```
-
-推送后 Actions 自动构建并发布 `:latest` 和 `:<commit sha>` 两个标签。
-之后注意：
+镜像地址 `ghcr.io/doloopo/club-billing`（在 `.github/workflows/docker.yml` 和
+`docker-compose.yml` 中）。推送到 `main` 即自动构建并发布 `:latest` 和
+`:<commit sha>` 两个标签。
 
 - **首次发布后**：GitHub → 你的头像 → Packages → club-billing → Package settings →
   Change visibility。新包默认是私有的，改为 Public 则服务器拉取免登录

@@ -2,7 +2,7 @@ services:
   billing:
     # 本地 build 与 GHCR 镜像并存：docker compose build 用本地源码构建；
     # docker compose pull 从 GHCR 拉取（把 owner 换成你的 GitHub 用户名/组织，全小写）。
-    image: ghcr.io/owner/club-billing:latest
+    image: ghcr.io/doloopo/club-billing:latest
     build: .
     container_name: club-billing
     restart: unless-stopped

@@ -29,7 +29,7 @@ jobs:
           context: .
           push: true
           tags: |
-            ghcr.io/owner/club-billing:latest
-            ghcr.io/owner/club-billing:${{ github.sha }}
+            ghcr.io/doloopo/club-billing:latest
+            ghcr.io/doloopo/club-billing:${{ github.sha }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
