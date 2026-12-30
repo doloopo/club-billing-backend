@@ -1,10 +1,17 @@
 import os
 import sys
+import time
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
+
+# 用量同步的周期边界按「本地挂钟时间」与 CSV 绝对时间比较（与原脚本/浏览器一致），
+# 测试必须固定在东八区，否则边界归档结果随时区漂移。
+os.environ["TZ"] = "Asia/Shanghai"
+if hasattr(time, "tzset"):
+    time.tzset()
 
 # create_app() 在模块导入时也会用环境变量构建一个全局 app，
 # 这里给测试进程一个兜底环境，避免导入报错。

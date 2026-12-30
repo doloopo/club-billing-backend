@@ -74,6 +74,7 @@
     .title-line { display: flex; flex-wrap: wrap; align-items: center; gap: .65rem; }
     h1 { font-size: clamp(2rem, 4vw, 2.75rem); line-height: 1.18; letter-spacing: -.04em; }
     .intro p { margin-top: .55rem; color: var(--muted); font-size: .9375rem; }
+    .sync-info { margin-top: .35rem; color: var(--muted); font-size: .8125rem; }
 
     .period-field {
       display: grid;
@@ -302,6 +303,7 @@
           <span id="sample" class="pill" hidden>示例数据</span>
         </div>
         <p>查看俱乐部的费用、用量额度与成员分摊。</p>
+        <p class="sync-info" id="sync-info" hidden></p>
       </div>
       <label class="period-field" id="period-field" hidden>
         <span>主要周期</span>
@@ -583,11 +585,26 @@
           showMessage(`账本无法加载：${info?.error || `HTTP ${response.status}`}`);
           return;
         }
+        const payload = await response.json();
+        renderSyncInfo(payload);
         try {
-          openLedger(Billing.readLedger(await response.json()));
+          openLedger(Billing.readLedger(payload));
         } catch (error) {
           showMessage(`账本数据无效：${error.message}`);
         }
+      }
+
+      // 服务器账本可能带有上次用量同步的时间（多余键会被 readLedger 忽略）。
+      function renderSyncInfo(payload) {
+        const info = get("sync-info");
+        if (!payload.lastSyncAt) {
+          info.hidden = true;
+          return;
+        }
+        const date = new Date(payload.lastSyncAt);
+        const when = Number.isNaN(date.getTime()) ? payload.lastSyncAt : date.toLocaleString("zh-CN", { hour12: false });
+        info.textContent = `上次用量同步：${when}（${payload.lastSyncOk === false ? "失败" : "成功"}）`;
+        info.hidden = false;
       }
 
       picker.addEventListener("change", renderPeriod);

@@ -6,6 +6,13 @@ services:
     build: .
     container_name: club-billing
     restart: unless-stopped
+    # 时区影响用量同步的周期边界归档，必须与账本录入习惯一致。
+    environment:
+      - TZ=Asia/Shanghai
+    # CPA 站点与账本服务同机部署时，若容器内访问公网域名失败（NAT 回环），
+    # 取消注释并把域名换成 CPA_BASE_URL 里的实际主机名：
+    # extra_hosts:
+    #   - "ai.gongxiangjiayuan.abrdns.com:host-gateway"
     # 只绑宿主机回环地址，公网访问一律经过你已有的反向代理。
     # 宿主机端口在 .env 里用 BILLING_PORT 覆盖（默认 8000）；容器内部固定 8000。
     ports:

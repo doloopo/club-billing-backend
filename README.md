@@ -26,11 +26,14 @@
 
 | 端点 | 说明 |
 | --- | --- |
-| `GET api/ledger` | 看板数据；若配置了 `VIEWER_PASSWORD` 需先解锁 |
+| `GET api/ledger` | 看板数据；若配置了 `VIEWER_PASSWORD` 需先解锁；附带上次同步时间 |
 | `POST api/viewer/unlock` | 看板共享密码 → 会话 cookie |
 | `POST api/admin/login` / `logout` | 管理员登录（连续 5 次失败锁定 60 秒） |
 | `GET api/admin/ledger` | `{revision, ledger}`，需登录 |
 | `PUT api/admin/ledger` | 整本保存：服务端校验 → 原子写入 → 自动备份 → revision+1；版本不一致返回 409 |
+| `POST api/admin/sync` | 手动运行一次用量同步（`days` / `cycle` / `noNewCycle` 可选），后台执行 |
+| `GET api/admin/sync` | 同步设置 + 上次运行状态 + 进度 |
+| `PUT api/admin/sync/settings` | 自动同步设置（开关、间隔 ≥5 分钟、默认天数、是否顺延周期） |
 | `GET api/health` | 健康检查 |
 
 保存走 revision 乐观锁：页面加载时记住版本号，保存时带回；期间若有其他修改
@@ -44,6 +47,8 @@
 | `ADMIN_PASSWORD` | 是 | 管理员登录密码 |
 | `VIEWER_PASSWORD` | 否 | 看板共享密码；不设则看板公开 |
 | `BILLING_PORT` | 否 | 宿主机端口，默认 `8000`（容器内部固定 8000） |
+| `CPA_MANAGEMENT_KEY` | 否 | CPA 管理密钥；配置后管理面板才可用「用量同步」 |
+| `CPA_BASE_URL` | 否 | CPA 接口地址，默认 `https://ai.gongxiangjiayuan.abrdns.com` |
 | `COOKIE_SECURE` | 否 | 默认 `true`；本地 `http://IP:8000` 调试时设 `false` |
 | `BILLING_DATA_DIR` | 否 | 数据目录，默认 `./data` |
 | `BILLING_STATIC_DIR` | 否 | 静态目录，默认 `./billing` |
@@ -140,6 +145,32 @@ python3 -m pytest -q          # 运行测试
   私有镜像的服务器需先 `docker login ghcr.io`（用 PAT）
 - compose 里 `image` 与 `build` 并存：本地 `docker compose build` 构建出的镜像
   也会打上 GHCR 的名字，方便 `docker compose push`（需先 login）手动补发
+
+## 用量同步（CPA 请求事件 → 实际用量）
+
+配置 `CPA_MANAGEMENT_KEY` 后，管理面板底部出现「用量同步」面板：
+
+- **手动运行**：填 `days`（拉取最近 N 天）、`cycle`（倒数第 N 个次要周期，留空自动
+  选择）后点「立即同步」。任务在服务器后台执行，面板显示实时进度，完成后弹报告
+  （目标周期、每位成员填入的实际用量及原值、警告、未归属用量）
+- **自动同步**：在面板里开启并设置间隔（最小 5 分钟）。到点自动拉取并填写当期
+  实际用量（滚动更新）；已结束但未录入的周期若被数据完整覆盖也会自动补录；
+  次要周期过期会自动顺延（可在设置中禁止）
+- **看板**：账本下方显示「上次用量同步」时间与结果
+
+行为要点：
+
+- 同步选择目标周期的逻辑与旧脚本 `export_request_events.py` 完全一致
+  （指定周期 → 补录已结束未录入的 → 进行中的当期 → 时间最近的）
+- 同步保存走 revision 乐观锁：若保存瞬间管理员刚好保存过账本，本次同步放弃并
+  在下次到点重试，绝不静默覆盖；管理员浏览器里未保存的编辑不受影响
+- 同一时刻只允许一个同步任务；`CPA_MANAGEMENT_KEY` 未配置时整个功能禁用
+
+**同机部署提示**：CPA 站点与账本服务在同一台服务器时，容器默认走公网域名即可
+访问；若因 NAT 回环连不通，取消 `docker-compose.yml` 里 `extra_hosts` 的注释并
+填入实际域名，让容器直连宿主机端口。**时区很重要**：周期边界按本地挂钟时间与
+CSV 绝对时间比较，compose 已设 `TZ=Asia/Shanghai`（与原脚本/浏览器行为一致），
+不要改动。
 
 ## export_request_events.py 过渡流程（脚本暂未接入 API）
 

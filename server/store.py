@@ -27,7 +27,7 @@ class StaleRevision(Exception):
         self.current_revision = current_revision
 
 
-def _atomic_write(path: Path, text: str) -> None:
+def atomic_write(path: Path, text: str) -> None:
     """先写同目录临时文件并 fsync，再 os.replace 原子替换，避免写一半损坏。"""
     fd, tmp_name = tempfile.mkstemp(dir=str(path.parent), prefix=f".{path.name}.tmp-")
     tmp = Path(tmp_name)
@@ -101,9 +101,9 @@ class LedgerStore:
             new_revision = current + 1
             if self.ledger_path.exists():
                 self._backup()
-            _atomic_write(self.ledger_path, json.dumps(ledger, ensure_ascii=False, indent=2) + "\n")
+            atomic_write(self.ledger_path, json.dumps(ledger, ensure_ascii=False, indent=2) + "\n")
             updated_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
-            _atomic_write(
+            atomic_write(
                 self.meta_path,
                 json.dumps({"revision": new_revision, "updated_at": updated_at}, ensure_ascii=False, indent=2) + "\n",
             )

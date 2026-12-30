@@ -16,8 +16,10 @@ COPY billing ./billing
 # 这两个文件，这里再删一次做双保险。
 RUN rm -f billing/billing.json billing/billing.json.bak
 
-# 固定 uid 1000，方便把宿主机 ./data 目录 chown 1000:1000 后直接挂载。
-RUN useradd --system --uid 1000 billing \
+# 固定 uid/gid 1000，让容器写出的文件在宿主机上归你的用户组所有
+# （bind mount ./data 时不会出现 systemd-journal 之类的组名）。
+RUN groupadd --system --gid 1000 billing \
+    && useradd --system --uid 1000 --gid 1000 billing \
     && mkdir -p /app/data \
     && chown -R billing:billing /app
 USER billing

@@ -238,6 +238,14 @@
       padding-top: .55rem;
     }
 
+    .sync-panel { margin-top: .875rem; }
+    .sync-choice { display: flex; align-items: center; gap: .4rem; min-height: 2.25rem; color: var(--text); font-size: 1rem; }
+    .sync-choice input { accent-color: var(--green); }
+    .sync-auto { margin-top: .55rem; }
+    .sync-auto > summary { cursor: pointer; color: var(--green); font-size: .875rem; }
+    .sync-auto .fields { margin-top: .55rem; }
+    .sync-auto .button { margin-top: .55rem; }
+
     .members-panel .entries { margin-top: .65rem; }
     .member-actions { justify-content: start; gap: .2rem; margin-top: .15rem; }
     .member-state { margin-right: auto; color: var(--muted); font-size: .8125rem; }
@@ -327,6 +335,47 @@
       <div class="period-editor" id="period-editor"></div>
     </div>
 
+    <section class="panel sync-panel" id="sync-panel" aria-labelledby="sync-heading">
+      <div class="section-heading">
+        <h2 id="sync-heading">用量同步</h2>
+        <button class="button primary" id="sync-run" type="button" disabled>立即同步</button>
+      </div>
+      <p class="muted" id="sync-status">登录后可把 CPA 请求事件按成员汇总，填入实际用量。</p>
+      <div class="fields">
+        <label class="field">
+          <span>拉取最近天数（1–31）</span>
+          <input id="sync-days" type="number" min="1" max="31" value="10" disabled>
+        </label>
+        <label class="field">
+          <span>目标次要周期（留空自动选择）</span>
+          <input id="sync-cycle" type="number" min="1" placeholder="自动" disabled>
+        </label>
+        <div class="field">
+          <span>&nbsp;</span>
+          <label class="sync-choice"><input id="sync-no-extend" type="checkbox" disabled><span>禁止自动顺延周期</span></label>
+        </div>
+      </div>
+      <details class="sync-auto">
+        <summary>自动同步设置</summary>
+        <div class="fields">
+          <label class="field">
+            <span>自动同步</span>
+            <select id="sync-auto-enabled" disabled><option value="off">关闭</option><option value="on">开启</option></select>
+          </label>
+          <label class="field">
+            <span>间隔（分钟，最小 5）</span>
+            <input id="sync-interval" type="number" min="5" max="1440" value="30" disabled>
+          </label>
+          <label class="field">
+            <span>自动运行拉取天数</span>
+            <input id="sync-auto-days" type="number" min="1" max="31" value="10" disabled>
+          </label>
+        </div>
+        <label class="sync-choice"><input id="sync-auto-no-extend" type="checkbox" disabled><span>自动运行时禁止顺延周期</span></label>
+        <button class="button" id="sync-save-settings" type="button" disabled>保存自动同步设置</button>
+      </details>
+    </section>
+
     <dialog class="panel import-dialog" id="login-dialog" aria-labelledby="login-heading">
       <form id="login-form" autocomplete="off">
         <h2 id="login-heading">管理员登录</h2>
@@ -364,6 +413,17 @@
         <div class="actions">
           <button class="button primary" id="usage-apply" type="submit">填入勾选项</button>
           <button class="button" id="usage-cancel" type="button">取消</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog class="panel import-dialog" id="sync-report-dialog" aria-labelledby="sync-report-heading">
+      <form id="sync-report-form" autocomplete="off">
+        <h2 id="sync-report-heading">用量同步报告</h2>
+        <p class="import-status" id="sync-report-status" role="status"></p>
+        <div class="usage-results" id="sync-report-results"></div>
+        <div class="actions">
+          <button class="button primary" id="sync-report-close" type="button">关闭</button>
         </div>
       </form>
     </dialog>
