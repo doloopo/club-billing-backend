@@ -27,6 +27,14 @@
   const declareState = get("declare-state");
   const chart = get("chart");
   const chartBadge = get("chart-badge");
+  const nodeEditor = get("node-editor");
+  const knotPrev = get("knot-prev");
+  const knotNext = get("knot-next");
+  const knotTitle = get("knot-title");
+  const knotValue = get("knot-value");
+  const knotRange = get("knot-range");
+  const knotDec = get("knot-dec");
+  const knotInc = get("knot-inc");
   const submitButton = get("submit-button");
   const clearButton = get("clear-button");
   const saveStatus = get("save-status");
@@ -40,7 +48,11 @@
   let savedUpdatedAt = null;
   let submitting = false;
   let ledgerColors = null; // memberId -> 看板配色（账本可读时才有）
-  const bars = []; // 121 个 bar 元素，index = 百分比点
+  const bars = []; // 101 个 bar 元素，index = 百分比点
+  const compactChart = window.matchMedia("(max-width: 44rem), (pointer: coarse)");
+  let selectedKnot = 10; // 窄屏调节器当前选中的 5% 节点
+  let dragging = -1;
+  let chartRect = null;
 
   // 与账单看板（index.html）完全一致的颜色逻辑：按账本成员顺序取色板。
   const PALETTE = ["#368357", "#4b78ba", "#d58c32", "#8661a2", "#b95771", "#38888d", "#897940", "#67788d"];
@@ -108,20 +120,58 @@
 
   // ---- 图表 ----
 
-  // 数值徽标：拖动或键盘聚焦粗条时，在柱上方显示精确满意度（读屏走 aria-valuetext，徽标对读屏隐藏）。
+  // 数值徽标：拖动、键盘聚焦或窄屏选中粗条时，在柱上方显示精确满意度（读屏走 aria-valuetext，徽标对读屏隐藏）。
   function showBadge(bar) {
+    if (!bar || !chart.offsetParent) return;
     const knot = Number(bar.dataset.knot);
     if (Number.isNaN(knot)) return;
     chartBadge.textContent = `${values[knot]}%`;
     chartBadge.hidden = false;
-    const chartRect = chart.getBoundingClientRect();
+    const rect = chart.getBoundingClientRect();
     const barRect = bar.getBoundingClientRect();
     const maxLeft = chart.clientWidth - chartBadge.offsetWidth - 3;
-    const left = barRect.left + barRect.width / 2 - chartRect.left - chartBadge.offsetWidth / 2;
+    const left = barRect.left + barRect.width / 2 - rect.left - chartBadge.offsetWidth / 2;
     chartBadge.style.left = `${clamp(Math.round(left), 3, Math.max(3, maxLeft))}px`;
-    let top = barRect.top - chartRect.top - chartBadge.offsetHeight - 4;
+    let top = barRect.top - rect.top - chartBadge.offsetHeight - 4;
     if (top < 3) top = 3;
     chartBadge.style.top = `${Math.round(top)}px`;
+  }
+
+  // 窄屏调节器：图只负责总览与点选，具体数值由原生 range / 加减按钮修改。
+  function syncNodeEditor() {
+    const knot = selectedKnot;
+    const value = values[knot];
+    knotTitle.textContent = `${knot * KNOT_STEP}% 用量处`;
+    knotValue.textContent = `${value}%`;
+    knotRange.value = String(value);
+    knotRange.style.setProperty("--range-fill", `${((value - MIN_VALUE) / (MAX_VALUE - MIN_VALUE)) * 100}%`);
+    knotRange.setAttribute("aria-label", `${knot * KNOT_STEP}% 用量处的满意度`);
+    knotPrev.disabled = knot <= 0;
+    knotNext.disabled = knot >= KNOT_COUNT - 1;
+    knotDec.disabled = value <= MIN_VALUE;
+    knotInc.disabled = value >= MAX_VALUE;
+  }
+
+  function selectKnot(knot, { badge = true } = {}) {
+    selectedKnot = clamp(Math.round(knot), 0, KNOT_COUNT - 1);
+    for (let index = 0; index < KNOT_COUNT; index += 1) {
+      bars[index * KNOT_STEP].classList.toggle("selected", index === selectedKnot);
+    }
+    syncNodeEditor();
+    if (compactChart.matches && badge) showBadge(bars[selectedKnot * KNOT_STEP]);
+  }
+
+  function applyChartMode() {
+    const compact = compactChart.matches;
+    chart.classList.toggle("is-compact", compact);
+    nodeEditor.hidden = !compact;
+    dragging = -1;
+    chartRect = null;
+    if (compact) {
+      selectKnot(selectedKnot);
+    } else {
+      chartBadge.hidden = true;
+    }
   }
 
   function buildChart() {
@@ -138,9 +188,12 @@
         bar.setAttribute("aria-valuemax", String(MAX_VALUE));
         bar.setAttribute("aria-label", `用量比例 ${point}% 处的满意度`);
         bar.setAttribute("aria-orientation", "vertical");
-        bar.addEventListener("focus", () => showBadge(bar));
+        bar.addEventListener("focus", () => {
+          selectKnot(knot, { badge: false });
+          showBadge(bar);
+        });
         bar.addEventListener("blur", () => {
-          chartBadge.hidden = true;
+          if (!compactChart.matches) chartBadge.hidden = true;
         });
         bar.addEventListener("keydown", event => {
           const delta = event.key === "ArrowUp" || event.key === "ArrowRight" ? 1
@@ -166,10 +219,8 @@
       bars.push(bar);
     }
 
-    // 指针拖动：按住任意位置即开始，nearest 粗条跟随高度变化。
-    let dragging = -1;
-    let chartRect = null;
-
+    // 桌面指针拖动：按住任意位置即开始，nearest 粗条跟随高度变化。
+    // 窄屏 / 触屏不走这里：点选交给 click，避免和页面滚动、误触打架。
     const nearestKnot = clientX => {
       const ratio = ((clientX - chartRect.left) / chartRect.width) * 100;
       return clamp(Math.round(ratio / KNOT_STEP), 0, KNOT_COUNT - 1);
@@ -179,12 +230,13 @@
       clamp(Math.round(((chartRect.bottom - clientY) / chartRect.height) * 100), MIN_VALUE, MAX_VALUE);
 
     chart.addEventListener("pointerdown", event => {
-      if (!me || submitting) return;
+      if (!me || submitting || compactChart.matches) return;
       chartRect = chart.getBoundingClientRect();
       const knot = event.target.dataset && event.target.dataset.knot != null
         ? Number(event.target.dataset.knot)
         : nearestKnot(event.clientX);
       dragging = knot;
+      selectKnot(knot, { badge: false });
       chart.setPointerCapture(event.pointerId);
       setValue(knot, valueAt(event.clientY));
       showBadge(bars[knot * KNOT_STEP]);
@@ -200,11 +252,20 @@
     const stopDrag = () => {
       dragging = -1;
       chartRect = null;
-      chartBadge.hidden = true;
+      if (!compactChart.matches) chartBadge.hidden = true;
     };
 
     chart.addEventListener("pointerup", stopDrag);
     chart.addEventListener("pointercancel", stopDrag);
+
+    chart.addEventListener("click", event => {
+      if (!compactChart.matches || !me || submitting) return;
+      chartRect = chart.getBoundingClientRect();
+      const knot = event.target.dataset && event.target.dataset.knot != null
+        ? Number(event.target.dataset.knot)
+        : nearestKnot(event.clientX);
+      selectKnot(knot);
+    });
   }
 
   function setValue(knot, value) {
@@ -238,6 +299,8 @@
     declareState.textContent = savedValues === null
       ? "尚未提交过申报"
       : clean ? "与服务器一致" : "有未保存的修改";
+    syncNodeEditor();
+    if (compactChart.matches) showBadge(bars[selectedKnot * KNOT_STEP]);
   }
 
   // ---- 公布结果 ----
@@ -347,12 +410,15 @@
       savedUpdatedAt = null;
     }
     saveStatus.textContent = savedUpdatedAt ? `上次提交：${fmtTime(savedUpdatedAt)}` : "";
+    // 打开面板时把调节器定位到当前最满意的节点（通常是 100% 那一档）。
+    selectedKnot = Math.max(0, values.indexOf(Math.max(...values)));
 
     const canDeclare = Boolean(me.memberId);
     declarePanel.hidden = !canDeclare;
     if (!canDeclare) {
       showNotice("当前账户未绑定成员，只能查看公布结果；如需申报请联系管理员。", "error");
     }
+    applyChartMode();
     renderChart();
     await loadLedgerColors();
     renderPublished(me.published);
@@ -462,6 +528,24 @@
     location.reload();
   });
 
+  // 窄屏节点调节器
+  knotPrev.addEventListener("click", () => selectKnot(selectedKnot - 1));
+  knotNext.addEventListener("click", () => selectKnot(selectedKnot + 1));
+  knotRange.addEventListener("input", () => setValue(selectedKnot, Number(knotRange.value)));
+  knotDec.addEventListener("click", () => setValue(selectedKnot, values[selectedKnot] - 1));
+  knotInc.addEventListener("click", () => setValue(selectedKnot, values[selectedKnot] + 1));
+  if (compactChart.addEventListener) compactChart.addEventListener("change", applyChartMode);
+  else compactChart.addListener(applyChartMode);
+
+  let resizeFrame = 0;
+  window.addEventListener("resize", () => {
+    if (!compactChart.matches || resizeFrame) return;
+    resizeFrame = requestAnimationFrame(() => {
+      resizeFrame = 0;
+      if (compactChart.matches) showBadge(bars[selectedKnot * KNOT_STEP]);
+    });
+  });
+
   window.addEventListener("beforeunload", event => {
     const clean = savedValues !== null && values.every((value, index) => value === savedValues[index]);
     if (me && me.memberId && !clean) {
@@ -471,5 +555,6 @@
   });
 
   buildChart();
+  applyChartMode();
   loadMe();
 })();

@@ -14,6 +14,7 @@
     .declare-panel .section-heading { margin-bottom: .5rem; }
     #declare-state { padding: .12rem .55rem; border: 1px solid var(--line); border-radius: 999px; background: var(--surface-soft); font-size: .78rem; }
     .chart-lead { color: var(--muted); font-size: .9rem; }
+    .chart-lead .lead-compact { display: none; }
     .help-details { margin: .65rem 0 .95rem; padding: .55rem 0; border-block: 1px dashed var(--line); color: var(--muted); font-size: .8125rem; line-height: 1.7; }
     .help-details summary { width: fit-content; color: var(--green-700); font-weight: 650; }
     .help-details p { margin-top: .4rem; }
@@ -69,11 +70,73 @@
       pointer-events: none;
     }
     .chart-axis { grid-area: 2 / 2; display: flex; justify-content: space-between; padding-inline: .2rem; color: var(--muted); font-size: .72rem; font-variant-numeric: tabular-nums; }
-    .bar { flex: 1 1 0; min-width: 2px; border-radius: 2px 2px 0 0; background: #d6e2cf; }
+    .bar { flex: 1 1 0; min-width: 0; border-radius: 2px 2px 0 0; background: #d6e2cf; }
     .bar.major { flex: 2.4 1 0; border-radius: 3px 3px 0 0; background: linear-gradient(to top, #1b422e, #3c7352); cursor: ns-resize; }
     .bar.major:hover { filter: brightness(1.08); }
     .bar.minor { pointer-events: none; }
     .bar.major:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+    /* 窄屏 / 触屏：图只负责总览和点选，选中的粗条用浅色间隙 + 深绿描边标出 */
+    .chart.is-compact { gap: 0; touch-action: pan-y; }
+    .chart.is-compact .bar.major { cursor: pointer; }
+    .chart.is-compact .bar.major:hover { filter: none; }
+    .chart.is-compact .bar.major.selected {
+      z-index: 1;
+      border-radius: 4px 4px 0 0;
+      background: linear-gradient(to top, #173a29, #4f8a63);
+      box-shadow: 0 0 0 1.5px #f5f9f2, 0 0 0 3.5px var(--green-700);
+    }
+
+    .node-editor {
+      display: grid;
+      gap: .65rem;
+      margin-top: .85rem;
+      padding: .75rem;
+      border: 1px solid #d6e3d0;
+      border-radius: .9rem;
+      background: linear-gradient(180deg, #f9fcf6, #f1f6ec);
+    }
+    .node-editor-head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: .6rem; }
+    .node-nav {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 2.75rem;
+      height: 2.75rem;
+      padding: 0;
+      border: 1px solid var(--line-strong);
+      border-radius: 50%;
+      background: var(--surface);
+      color: var(--green-700);
+      font-size: 1.3rem;
+      line-height: 1;
+      cursor: pointer;
+      transition: background-color .15s, border-color .15s, opacity .15s;
+    }
+    .node-nav:hover:not(:disabled) { border-color: #a9bfae; background: var(--green-50); }
+    .node-nav:disabled { opacity: .35; cursor: default; }
+    .node-editor-readout { display: grid; justify-items: center; gap: .1rem; min-width: 0; text-align: center; }
+    .node-editor-caption { display: inline-flex; align-items: baseline; justify-content: center; gap: .2rem; color: var(--muted); font-size: .78rem; }
+    #knot-value { color: var(--green-700); font-size: .95rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+    #knot-title { color: var(--text); font-size: 1rem; font-weight: 700; letter-spacing: -.01em; }
+    .node-editor-controls { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: .6rem; padding-top: .65rem; border-top: 1px dashed #d6e3d0; }
+    .node-adjust { width: 2.75rem; min-height: 2.75rem; padding: 0; border-radius: .7rem; font-size: 1.2rem; line-height: 1; }
+    .node-range {
+      --range-fill: 50%;
+      width: 100%;
+      height: 2.75rem;
+      margin: 0;
+      padding: 0;
+      background: transparent;
+      cursor: pointer;
+      -webkit-appearance: none;
+      appearance: none;
+    }
+    .node-range::-webkit-slider-runnable-track { height: .45rem; border-radius: 999px; background: linear-gradient(to right, var(--green-600) 0 var(--range-fill), #dbe5d5 var(--range-fill) 100%); }
+    .node-range::-webkit-slider-thumb { -webkit-appearance: none; width: 1.55rem; height: 1.55rem; margin-top: -.55rem; border: 3px solid #fff; border-radius: 50%; background: var(--green-700); box-shadow: 0 2px 6px #10261c55; }
+    .node-range::-moz-range-track { height: .45rem; border-radius: 999px; background: #dbe5d5; }
+    .node-range::-moz-range-progress { height: .45rem; border-radius: 999px; background: var(--green-600); }
+    .node-range::-moz-range-thumb { width: 1.2rem; height: 1.2rem; border: 3px solid #fff; border-radius: 50%; background: var(--green-700); box-shadow: 0 2px 6px #10261c55; }
+    .node-range:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; border-radius: 999px; }
 
     .chart-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; margin-top: .95rem; }
     .save-status { margin-left: auto; color: var(--muted); font-size: .84rem; }
@@ -81,6 +144,10 @@
     #published-meta { font-size: .8rem; }
     #published-panel .summary-chips:first-child { margin-top: 0; }
 
+    @media (max-width: 44rem), (pointer: coarse) {
+      .chart-lead .lead-fine { display: none; }
+      .chart-lead .lead-compact { display: inline; }
+    }
     @media (max-width: 60rem) {
       .declare-layout { grid-template-columns: minmax(0, 1fr); }
     }
@@ -160,13 +227,17 @@
             <h2 id="declare-heading">我的满意度曲线</h2>
             <span class="muted" id="declare-state"></span>
           </div>
-          <p class="chart-lead">拖动 21 根粗条，申报你在不同用量比例下的满意度（1%–100%）。</p>
+          <p class="chart-lead">
+            <span class="lead-fine">拖动 21 根粗条，申报你在不同用量比例下的满意度（1%–100%）。</span>
+            <span class="lead-compact">点选图中的柱子，再用下方滑条调整满意度（1%–100%）。</span>
+          </p>
           <details class="help-details">
             <summary>如何申报？</summary>
             <p>
               横轴是<strong>你自己的用量比例</strong>（占当期总用量的百分比），纵轴是满意度（1%-100%）。
-              拖动 21 根粗条（或选中后用方向键微调）申报 0%、5%、…、100% 共 21 个点的满意度，
-              拖动或键盘选中时柱上方会显示当前数值；
+              申报 0%、5%、…、100% 共 21 个点的满意度：在电脑上可直接上下拖动粗条；在手机上点选柱子后，
+              用下方滑条或 −、＋ 按钮调整，也可以点“上一档 / 下一档”切换节点（键盘可用方向键微调）。
+              选中或拖动时柱上方会显示当前数值；
               粗条之间的细条是系统按单调三次插值（PCHIP）自动补出的中间值，不需要你填写。
               提交时要求<strong>至少有一个用量比例的满意度为 100%</strong>。
             </p>
@@ -183,6 +254,21 @@
               <div class="chart-axis" aria-hidden="true">
                 <span>0%</span><span>25%</span><span>50%</span><span>75%</span><span>100%</span>
               </div>
+            </div>
+          </div>
+          <div class="node-editor" id="node-editor" role="group" aria-label="节点调节" hidden>
+            <div class="node-editor-head">
+              <button class="node-nav" id="knot-prev" type="button" aria-label="上一个用量比例节点">‹</button>
+              <div class="node-editor-readout">
+                <span class="node-editor-caption">当前节点 · 满意度 <output id="knot-value" for="knot-range">100%</output></span>
+                <strong id="knot-title">50% 用量处</strong>
+              </div>
+              <button class="node-nav" id="knot-next" type="button" aria-label="下一个用量比例节点">›</button>
+            </div>
+            <div class="node-editor-controls">
+              <button class="button node-adjust" id="knot-dec" type="button" aria-label="满意度减 1%">−</button>
+              <input class="node-range" id="knot-range" type="range" min="1" max="100" step="1" value="100" aria-label="50% 用量处的满意度">
+              <button class="button node-adjust" id="knot-inc" type="button" aria-label="满意度加 1%">＋</button>
             </div>
           </div>
           <div class="chart-actions">
