@@ -124,30 +124,32 @@
     return chips;
   }
 
-  // 与账单看板相似的水平比例条：条长 = 分配比例，行首色点对齐账本成员配色。
+  // 与账单看板同款的水平比例条：一根条按各人分配比例堆叠多色（q 为整数百分点，合计 100），
+  // 具体数字放在条下方的图例里，配色与账本成员保持一致。
   function resultList(result) {
     const wrap = node("div", "result-list");
     const participants = result.participants || [];
     const sorted = [...participants].sort();
+    if (!participants.length) return wrap;
+    const bar = node("div", "result-bar");
+    bar.setAttribute("aria-hidden", "true");
+    const legend = node("ul", "result-legend");
     for (const username of participants) {
       const memberId = result.memberIds ? result.memberIds[username] : null;
       const color = (memberId && memberColors.get(memberId)) || colorForIndex(sorted.indexOf(username));
-      const row = node("div", username === (me && me.username) ? "result-row self" : "result-row");
-      const identity = node("span", "result-identity", username);
-      identity.style.setProperty("--member-color", color);
-      const bar = node("div", "result-bar");
-      const segment = node("div", "segment");
       const q = (result.q || {})[username] || 0;
-      segment.style.width = `${q}%`;
-      segment.style.setProperty("--member-color", color);
-      bar.append(segment);
-      row.append(
-        identity,
-        bar,
-        node("span", "result-num", `${q}% · 满意度 ${fmtPct((result.satisfaction || {})[username])}`),
-      );
-      wrap.append(row);
+      if (q > 0) {
+        const segment = node("span", "segment");
+        segment.style.width = `${q}%`;
+        segment.style.setProperty("--member-color", color);
+        bar.append(segment);
+      }
+      const item = node("li", username === (me && me.username) ? "result-identity self" : "result-identity", username);
+      item.style.setProperty("--member-color", color);
+      item.append(node("span", "points-label", `${q}% · 满意度 ${fmtPct((result.satisfaction || {})[username])}`));
+      legend.append(item);
     }
+    wrap.append(bar, legend);
     return wrap;
   }
 

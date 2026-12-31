@@ -26,6 +26,7 @@
   const declarePanel = get("declare-panel");
   const declareState = get("declare-state");
   const chart = get("chart");
+  const chartBadge = get("chart-badge");
   const submitButton = get("submit-button");
   const clearButton = get("clear-button");
   const saveStatus = get("save-status");
@@ -107,6 +108,22 @@
 
   // ---- 图表 ----
 
+  // 数值徽标：拖动或键盘聚焦粗条时，在柱上方显示精确满意度（读屏走 aria-valuetext，徽标对读屏隐藏）。
+  function showBadge(bar) {
+    const knot = Number(bar.dataset.knot);
+    if (Number.isNaN(knot)) return;
+    chartBadge.textContent = `${values[knot]}%`;
+    chartBadge.hidden = false;
+    const chartRect = chart.getBoundingClientRect();
+    const barRect = bar.getBoundingClientRect();
+    const maxLeft = chart.clientWidth - chartBadge.offsetWidth - 3;
+    const left = barRect.left + barRect.width / 2 - chartRect.left - chartBadge.offsetWidth / 2;
+    chartBadge.style.left = `${clamp(Math.round(left), 3, Math.max(3, maxLeft))}px`;
+    let top = barRect.top - chartRect.top - chartBadge.offsetHeight - 4;
+    if (top < 3) top = 3;
+    chartBadge.style.top = `${Math.round(top)}px`;
+  }
+
   function buildChart() {
     for (let point = 0; point < RESULT_POINTS; point += 1) {
       const major = point % KNOT_STEP === 0;
@@ -121,19 +138,27 @@
         bar.setAttribute("aria-valuemax", String(MAX_VALUE));
         bar.setAttribute("aria-label", `用量比例 ${point}% 处的满意度`);
         bar.setAttribute("aria-orientation", "vertical");
+        bar.addEventListener("focus", () => showBadge(bar));
+        bar.addEventListener("blur", () => {
+          chartBadge.hidden = true;
+        });
         bar.addEventListener("keydown", event => {
           const delta = event.key === "ArrowUp" || event.key === "ArrowRight" ? 1
             : event.key === "ArrowDown" || event.key === "ArrowLeft" ? -1
               : event.key === "PageUp" ? KNOT_STEP : event.key === "PageDown" ? -KNOT_STEP : 0;
+          const adjust = value => {
+            setValue(knot, value);
+            showBadge(bar);
+          };
           if (delta) {
             event.preventDefault();
-            setValue(knot, clamp(values[knot] + delta, MIN_VALUE, MAX_VALUE));
+            adjust(clamp(values[knot] + delta, MIN_VALUE, MAX_VALUE));
           } else if (event.key === "Home") {
             event.preventDefault();
-            setValue(knot, MIN_VALUE);
+            adjust(MIN_VALUE);
           } else if (event.key === "End") {
             event.preventDefault();
-            setValue(knot, MAX_VALUE);
+            adjust(MAX_VALUE);
           }
         });
       }
@@ -162,17 +187,20 @@
       dragging = knot;
       chart.setPointerCapture(event.pointerId);
       setValue(knot, valueAt(event.clientY));
+      showBadge(bars[knot * KNOT_STEP]);
       event.preventDefault();
     });
 
     chart.addEventListener("pointermove", event => {
       if (dragging < 0 || !chartRect) return;
       setValue(dragging, valueAt(event.clientY));
+      showBadge(bars[dragging * KNOT_STEP]);
     });
 
     const stopDrag = () => {
       dragging = -1;
       chartRect = null;
+      chartBadge.hidden = true;
     };
 
     chart.addEventListener("pointerup", stopDrag);
@@ -234,24 +262,30 @@
     );
     publishedBody.append(chips);
 
-    // 与账单看板相似的水平比例条：条长 = 分配比例，行首色点对齐看板成员配色。
-    const list = node("div", "result-list");
+    // 与账单看板同款的水平比例条：一根条按各人分配比例堆叠多色（q 为整数百分点，合计 100），
+    // 具体数字放在条下方的图例里，配色与看板成员保持一致。
     const participants = result.participants || [];
+    if (!participants.length) return;
+    const bar = node("div", "result-bar");
+    bar.setAttribute("aria-hidden", "true");
+    const legend = node("ul", "result-legend");
     for (const username of participants) {
       const q = (result.q || {})[username] ?? 0;
       const satisfaction = (result.satisfaction || {})[username] ?? 0;
       const color = colorForUser(username, result.memberIds, participants);
-      const row = node("div", username === (me && me.username) ? "result-row self" : "result-row");
-      const identity = node("span", "result-identity", username);
-      identity.style.setProperty("--member-color", color);
-      const bar = node("div", "result-bar");
-      const segment = node("div", "segment");
-      segment.style.width = `${q}%`;
-      segment.style.setProperty("--member-color", color);
-      bar.append(segment);
-      row.append(identity, bar, node("span", "result-num", `${q}% · 满意度 ${fmtPct(satisfaction)}`));
-      list.append(row);
+      if (q > 0) {
+        const segment = node("span", "segment");
+        segment.style.width = `${q}%`;
+        segment.style.setProperty("--member-color", color);
+        bar.append(segment);
+      }
+      const item = node("li", username === (me && me.username) ? "result-identity self" : "result-identity", username);
+      item.style.setProperty("--member-color", color);
+      item.append(node("span", "points-label", `${q}% · 满意度 ${fmtPct(satisfaction)}`));
+      legend.append(item);
     }
+    const list = node("div", "result-list");
+    list.append(bar, legend);
     publishedBody.append(list);
   }
 

@@ -129,7 +129,34 @@
     .login-status[data-tone="error"] { color: var(--error); }
 
     .chart-block { display: grid; gap: .4rem; }
+    .chart-frame {
+      display: grid;
+      grid-template-columns: minmax(1.5rem, auto) minmax(0, 1fr);
+      column-gap: .5rem;
+      row-gap: .4rem;
+    }
+
+    .chart-y-axis { grid-area: 1 / 1; position: relative; }
+    .chart-y-axis span {
+      position: absolute;
+      right: 0;
+      color: var(--muted);
+      font-size: .75rem;
+      line-height: 1;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* 刻度数字中心对齐网格线：线位于内容盒（扣除上下 .2rem 内边距与 2px 边框）的 0/25/50/75/100% 处 */
+    .chart-y-axis span:nth-child(1) { bottom: calc(.2rem + (100% - .4rem - 2px) - .375rem); }
+    .chart-y-axis span:nth-child(2) { bottom: calc(.2rem + (100% - .4rem - 2px) * .75 - .375rem); }
+    .chart-y-axis span:nth-child(3) { bottom: calc(.2rem + (100% - .4rem - 2px) * .5 - .375rem); }
+    .chart-y-axis span:nth-child(4) { bottom: calc(.2rem + (100% - .4rem - 2px) * .25 - .375rem); }
+    .chart-y-axis span:nth-child(5) { bottom: calc(.2rem - .375rem); }
+
     .chart {
+      grid-area: 1 / 2;
+      position: relative;
+      isolation: isolate;
       display: flex;
       align-items: flex-end;
       gap: 1px;
@@ -142,6 +169,40 @@
       user-select: none;
       -webkit-user-select: none;
     }
+
+    /* 横向网格线：垫在柱条下层（透过 1px 间隙可见），位置与柱条高度比例一致 */
+    .chart-grid {
+      position: absolute;
+      inset: .2rem;
+      z-index: -1;
+      pointer-events: none;
+    }
+
+    .chart-grid i { position: absolute; left: 0; right: 0; height: 1px; background: var(--line); }
+    .chart-grid i:nth-child(1) { bottom: 0; }
+    .chart-grid i:nth-child(2) { bottom: 25%; }
+    .chart-grid i:nth-child(3) { bottom: 50%; }
+    .chart-grid i:nth-child(4) { bottom: 75%; }
+    .chart-grid i:nth-child(5) { bottom: 100%; }
+
+    /* 拖动 / 键盘调节时显示在活动粗条上方的数值徽标 */
+    .chart-badge {
+      position: absolute;
+      z-index: 2;
+      padding: .1rem .4rem;
+      border: 1px solid var(--line);
+      border-radius: .4rem;
+      background: var(--surface);
+      color: var(--text);
+      font-size: .75rem;
+      line-height: 1.3;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      box-shadow: 0 1px 3px #182c2122;
+      pointer-events: none;
+    }
+
+    .chart-axis { grid-area: 2 / 2; }
 
     .bar { flex: 1 1 0; min-width: 2px; background: #d9e4d2; border-radius: 1px 1px 0 0; }
     .bar.major { flex: 2.4 1 0; background: var(--green); cursor: ns-resize; }
@@ -162,14 +223,16 @@
     .save-status[data-tone="error"] { color: var(--error); }
 
     .result-list { display: grid; gap: .55rem; margin-top: .6rem; }
-    .result-row {
-      display: grid;
-      grid-template-columns: minmax(5.5rem, 10rem) minmax(0, 1fr) auto;
-      align-items: center;
-      gap: .4rem .7rem;
+    .result-legend {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-wrap: wrap;
+      gap: .3rem 1.15rem;
     }
 
-    .result-row.self .result-identity { font-weight: 650; }
+    .result-legend .self { font-weight: 650; }
     .result-identity {
       display: flex;
       align-items: center;
@@ -198,7 +261,7 @@
     }
 
     .result-bar .segment { flex: none; height: 100%; min-width: 0; background: var(--member-color, #97a8a0); }
-    .result-num { text-align: right; font-size: .875rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .points-label { color: var(--muted); font-size: .875rem; }
 
     .summary-chips { display: flex; flex-wrap: wrap; gap: .5rem 1.25rem; margin-top: .55rem; }
     .summary-chips b { font-variant-numeric: tabular-nums; }
@@ -214,8 +277,7 @@
       .wrap { width: min(100% - 1.5rem, 65rem); }
       main { padding-top: 1.5rem; }
       .chart { height: 17rem; }
-      .result-row { grid-template-columns: minmax(5.5rem, 1fr) auto; }
-      .result-bar { grid-column: 1 / -1; }
+      .result-legend { gap: .25rem .9rem; }
     }
   </style>
 </head>
@@ -277,14 +339,23 @@
           </div>
           <p class="chart-hint">
             横轴是<strong>你自己的用量比例</strong>（占当期总用量的百分比），纵轴是满意度（1%-100%）。
-            拖动 21 根粗条（或选中后用方向键微调）申报 0%、5%、…、100% 共 21 个点的满意度；
+            拖动 21 根粗条（或选中后用方向键微调）申报 0%、5%、…、100% 共 21 个点的满意度，
+            拖动或键盘选中时柱上方会显示当前数值；
             粗条之间的细条是系统按单调三次插值（PCHIP）自动补出的中间值，不需要你填写。
             提交时要求<strong>至少有一个用量比例的满意度为 100%</strong>。
           </p>
           <div class="chart-block">
-            <div class="chart" id="chart" role="group" aria-label="满意度申报图：21 根可调粗条，中间为插值细条"></div>
-            <div class="chart-axis" aria-hidden="true">
-              <span>0%</span><span>25%</span><span>50%</span><span>75%</span><span>100%</span>
+            <div class="chart-frame">
+              <div class="chart-y-axis" aria-hidden="true">
+                <span>100</span><span>75</span><span>50</span><span>25</span><span>0</span>
+              </div>
+              <div class="chart" id="chart" role="group" aria-label="满意度申报图：21 根可调粗条，中间为插值细条">
+                <div class="chart-grid" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+                <div class="chart-badge" id="chart-badge" aria-hidden="true" hidden></div>
+              </div>
+              <div class="chart-axis" aria-hidden="true">
+                <span>0%</span><span>25%</span><span>50%</span><span>75%</span><span>100%</span>
+              </div>
             </div>
           </div>
           <div class="chart-actions">

@@ -148,14 +148,16 @@
     .values-list b { font-weight: 400; color: var(--muted); }
 
     .result-list { display: grid; gap: .55rem; margin-top: .6rem; }
-    .result-row {
-      display: grid;
-      grid-template-columns: minmax(5.5rem, 10rem) minmax(0, 1fr) auto;
-      align-items: center;
-      gap: .4rem .7rem;
+    .result-legend {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-wrap: wrap;
+      gap: .3rem 1.15rem;
     }
 
-    .result-row.self .result-identity { font-weight: 650; }
+    .result-legend .self { font-weight: 650; }
     .result-identity {
       display: flex;
       align-items: center;
@@ -184,7 +186,7 @@
     }
 
     .result-bar .segment { flex: none; height: 100%; min-width: 0; background: var(--member-color, #97a8a0); }
-    .result-num { text-align: right; font-size: .875rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .points-label { color: var(--muted); font-size: .875rem; }
 
     dialog.panel { width: min(100% - 1.5rem, 24rem); color: var(--text); }
     dialog.panel::backdrop { background: #182c2166; }
@@ -197,8 +199,7 @@
       .wrap { width: min(100% - 1.5rem, 65rem); }
       main { padding-top: 1.5rem; }
       .account-form .row { grid-template-columns: minmax(0, 1fr); }
-      .result-row { grid-template-columns: minmax(5.5rem, 1fr) auto; }
-      .result-bar { grid-column: 1 / -1; }
+      .result-legend { gap: .25rem .9rem; }
     }
   </style>
 </head>
