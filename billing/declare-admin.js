@@ -108,19 +108,22 @@
     table.append(thead, node("tbody"));
     const tbody = table.querySelector("tbody");
     for (const row of rows) tbody.append(row);
-    return table;
+    const wrap = node("div", "table-wrap");
+    wrap.append(table);
+    return wrap;
   }
 
   function summaryChips(result, extraLabel, extraValue) {
     const chips = node("p", "summary-chips");
-    chips.append(
-      node("span", "", "总体满意度（几何平均）："), node("b", "", fmtPct(result.geomean)),
-      node("span", "", "最小个人满意度："), node("b", "", fmtPct(result.minSatisfaction)),
-      node("span", "", "参与人数："), node("b", "", String((result.participants || []).length)),
-    );
-    if (extraLabel) {
-      chips.append(node("span", "", extraLabel), node("b", "", extraValue));
-    }
+    const add = (label, value) => {
+      const item = node("span", "summary-chip");
+      item.append(node("span", "", label), node("b", "", value));
+      chips.append(item);
+    };
+    add("总体满意度（几何平均）：", fmtPct(result.geomean));
+    add("最小个人满意度：", fmtPct(result.minSatisfaction));
+    add("参与人数：", String((result.participants || []).length));
+    if (extraLabel) add(extraLabel, extraValue);
     return chips;
   }
 

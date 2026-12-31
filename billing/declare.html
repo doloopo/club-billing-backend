@@ -8,151 +8,26 @@
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='11' fill='%23dbedae'/%3E%3Cpath d='M5 4a11 11 0 0 1 0 16M19 4a11 11 0 0 0 0 16' fill='none' stroke='%23274d38' stroke-width='1.5'/%3E%3C/svg%3E">
   <script defer src="./pchip.js"></script>
   <script defer src="./declare.js"></script>
+  <link rel="stylesheet" href="./app.css?v=1">
   <style>
-    :root {
-      color-scheme: light;
-      --background: #f5f7f3;
-      --surface: #fff;
-      --text: #182c21;
-      --muted: #52655a;
-      --line: #dce5dc;
-      --green: #214733;
-      --light-green: #eaf1e6;
-      --error: #903d2e;
-      font-family: system-ui, "PingFang SC", "Microsoft YaHei", sans-serif;
-      color: var(--text);
-      background: var(--background);
-      line-height: 1.5;
-    }
-
-    *, *::before, *::after { box-sizing: border-box; }
-    [hidden] { display: none !important; }
-    body { margin: 0; }
-    :focus-visible { outline: 2px solid #367248; outline-offset: 3px; }
-    h1, h2, h3, p { margin: 0; }
-    button, input, select { font: inherit; }
-
-    .wrap { width: min(100% - 2.5rem, 65rem); margin-inline: auto; }
-    .site-header { border-bottom: 1px solid var(--line); background: var(--surface); }
-
-    .site-header .wrap, .brand {
-      display: flex;
-      align-items: center;
-      gap: .625rem;
-    }
-
-    .site-header .wrap { justify-content: space-between; min-height: 3.875rem; }
-    .brand { font-weight: 690; }
-    .brand svg { flex: none; }
-    .header-links { display: flex; align-items: center; gap: .75rem; }
-    .back-link { padding-block: .5rem; color: var(--green); font-size: .875rem; text-decoration: none; }
-    .back-link:hover { text-decoration: underline; }
-    main { padding-block: 2.5rem 3rem; }
-
-    .intro, .section-heading, .publish-head {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: .5rem .75rem;
-    }
-
-    .intro { align-items: end; gap: 1rem; }
-    h1 { font-size: clamp(2rem, 4vw, 2.75rem); line-height: 1.18; letter-spacing: -.04em; }
-    h2 { font-size: 1.125rem; }
-    .intro p { margin-top: .55rem; }
-    .actions { display: flex; flex-wrap: wrap; gap: .5rem; }
-
-    .button {
-      min-height: 2.375rem;
-      border: 1px solid #cbd9cc;
-      border-radius: .55rem;
-      padding: .4rem .7rem;
-      background: var(--surface);
-      color: var(--green);
-      font-size: .875rem;
-      cursor: pointer;
-    }
-
-    .button:hover:not(:disabled) { background: var(--light-green); }
-    .button:disabled { opacity: .55; cursor: default; }
-    .primary { border-color: var(--green); background: var(--green); color: #fff; }
-    .primary:hover:not(:disabled) { border-color: #316144; background: #316144; }
-
-    .notice {
-      margin-block: 1.125rem;
-      border-radius: .625rem;
-      padding: .65rem .875rem;
-      background: var(--light-green);
-      color: var(--green);
-      font-size: .875rem;
-      overflow-wrap: anywhere;
-    }
-
-    .notice[data-tone="error"] { background: #faece7; color: var(--error); }
-
-    .panel {
-      min-width: 0;
-      border: 1px solid var(--line);
-      border-radius: .75rem;
-      padding: .625rem .875rem;
-      background: var(--surface);
-    }
-
-    .stack { display: grid; gap: .875rem; }
-    .section-heading { margin-bottom: .65rem; }
-    .muted { color: var(--muted); font-size: .875rem; }
-
-    .field {
-      min-width: 0;
-      display: grid;
-      gap: .15rem;
-      color: var(--muted);
-      font-size: .8125rem;
-    }
-
-    .field input {
-      min-width: 0;
-      width: 100%;
-      min-height: 2.25rem;
-      border: 1px solid #cbd9cc;
-      border-radius: .5rem;
-      padding: .3rem .5rem;
-      background: var(--surface);
-      color: var(--text);
-      font-size: 1rem;
-    }
-
-    .login-card { width: min(100%, 24rem); margin-inline: auto; }
-    .login-card form { display: grid; gap: .65rem; margin-top: .75rem; }
-    .login-status { color: var(--muted); font-size: .875rem; min-height: 1.25rem; }
-    .login-status[data-tone="error"] { color: var(--error); }
+    .declare-layout { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(19rem, 1fr); align-items: start; gap: 1rem; }
+    .declare-panel .section-heading { margin-bottom: .5rem; }
+    #declare-state { padding: .12rem .55rem; border: 1px solid var(--line); border-radius: 999px; background: var(--surface-soft); font-size: .78rem; }
+    .chart-lead { color: var(--muted); font-size: .9rem; }
+    .help-details { margin: .65rem 0 .95rem; padding: .55rem 0; border-block: 1px dashed var(--line); color: var(--muted); font-size: .8125rem; line-height: 1.7; }
+    .help-details summary { width: fit-content; color: var(--green-700); font-weight: 650; }
+    .help-details p { margin-top: .4rem; }
 
     .chart-block { display: grid; gap: .4rem; }
-    .chart-frame {
-      display: grid;
-      grid-template-columns: minmax(1.5rem, auto) minmax(0, 1fr);
-      column-gap: .5rem;
-      row-gap: .4rem;
-    }
-
+    .chart-frame { display: grid; grid-template-columns: minmax(1.5rem, auto) minmax(0, 1fr); column-gap: .55rem; row-gap: .4rem; }
     .chart-y-axis { grid-area: 1 / 1; position: relative; }
-    .chart-y-axis span {
-      position: absolute;
-      right: 0;
-      color: var(--muted);
-      font-size: .75rem;
-      line-height: 1;
-      font-variant-numeric: tabular-nums;
-    }
-
+    .chart-y-axis span { position: absolute; right: 0; color: var(--muted); font-size: .72rem; line-height: 1; font-variant-numeric: tabular-nums; }
     /* 刻度数字中心对齐网格线：线位于内容盒（扣除上下 .2rem 内边距与 2px 边框）的 0/25/50/75/100% 处 */
-    .chart-y-axis span:nth-child(1) { bottom: calc(.2rem + (100% - .4rem - 2px) - .375rem); }
-    .chart-y-axis span:nth-child(2) { bottom: calc(.2rem + (100% - .4rem - 2px) * .75 - .375rem); }
-    .chart-y-axis span:nth-child(3) { bottom: calc(.2rem + (100% - .4rem - 2px) * .5 - .375rem); }
-    .chart-y-axis span:nth-child(4) { bottom: calc(.2rem + (100% - .4rem - 2px) * .25 - .375rem); }
-    .chart-y-axis span:nth-child(5) { bottom: calc(.2rem - .375rem); }
-
+    .chart-y-axis span:nth-child(1) { bottom: calc(.2rem + (100% - .4rem - 2px) - .36rem); }
+    .chart-y-axis span:nth-child(2) { bottom: calc(.2rem + (100% - .4rem - 2px) * .75 - .36rem); }
+    .chart-y-axis span:nth-child(3) { bottom: calc(.2rem + (100% - .4rem - 2px) * .5 - .36rem); }
+    .chart-y-axis span:nth-child(4) { bottom: calc(.2rem + (100% - .4rem - 2px) * .25 - .36rem); }
+    .chart-y-axis span:nth-child(5) { bottom: calc(.2rem - .36rem); }
     .chart {
       grid-area: 1 / 2;
       position: relative;
@@ -162,145 +37,92 @@
       gap: 1px;
       height: 21rem;
       padding: .2rem;
-      background: #fafcf9;
       border: 1px solid var(--line);
-      border-radius: .5rem;
+      border-radius: .75rem;
+      background: linear-gradient(180deg, #fbfdf9, #f3f7ef);
       touch-action: none;
       user-select: none;
       -webkit-user-select: none;
     }
-
     /* 横向网格线：垫在柱条下层（透过 1px 间隙可见），位置与柱条高度比例一致 */
-    .chart-grid {
-      position: absolute;
-      inset: .2rem;
-      z-index: -1;
-      pointer-events: none;
-    }
-
-    .chart-grid i { position: absolute; left: 0; right: 0; height: 1px; background: var(--line); }
+    .chart-grid { position: absolute; inset: .2rem; z-index: -1; pointer-events: none; }
+    .chart-grid i { position: absolute; left: 0; right: 0; height: 1px; background: #dde7d9; }
     .chart-grid i:nth-child(1) { bottom: 0; }
     .chart-grid i:nth-child(2) { bottom: 25%; }
     .chart-grid i:nth-child(3) { bottom: 50%; }
     .chart-grid i:nth-child(4) { bottom: 75%; }
     .chart-grid i:nth-child(5) { bottom: 100%; }
-
     /* 拖动 / 键盘调节时显示在活动粗条上方的数值徽标 */
     .chart-badge {
       position: absolute;
       z-index: 2;
-      padding: .1rem .4rem;
-      border: 1px solid var(--line);
+      padding: .15rem .45rem;
       border-radius: .4rem;
-      background: var(--surface);
-      color: var(--text);
+      background: var(--green-950);
+      color: #fff;
       font-size: .75rem;
-      line-height: 1.3;
+      font-weight: 650;
+      line-height: 1.35;
       font-variant-numeric: tabular-nums;
       white-space: nowrap;
-      box-shadow: 0 1px 3px #182c2122;
+      box-shadow: 0 4px 10px -4px #10261c99;
       pointer-events: none;
     }
-
-    .chart-axis { grid-area: 2 / 2; }
-
-    .bar { flex: 1 1 0; min-width: 2px; background: #d9e4d2; border-radius: 1px 1px 0 0; }
-    .bar.major { flex: 2.4 1 0; background: var(--green); cursor: ns-resize; }
+    .chart-axis { grid-area: 2 / 2; display: flex; justify-content: space-between; padding-inline: .2rem; color: var(--muted); font-size: .72rem; font-variant-numeric: tabular-nums; }
+    .bar { flex: 1 1 0; min-width: 2px; border-radius: 2px 2px 0 0; background: #d6e2cf; }
+    .bar.major { flex: 2.4 1 0; border-radius: 3px 3px 0 0; background: linear-gradient(to top, #1b422e, #3c7352); cursor: ns-resize; }
+    .bar.major:hover { filter: brightness(1.08); }
     .bar.minor { pointer-events: none; }
-    .bar.major:focus-visible { outline: 2px solid #367248; outline-offset: 1px; }
-    .chart-axis {
-      display: flex;
-      justify-content: space-between;
-      color: var(--muted);
-      font-size: .75rem;
-      font-variant-numeric: tabular-nums;
-      padding-inline: .2rem;
-    }
+    .bar.major:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
 
-    .chart-hint { color: var(--muted); font-size: .8125rem; }
-    .chart-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; margin-top: .7rem; }
-    .save-status { color: var(--muted); font-size: .875rem; }
+    .chart-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; margin-top: .95rem; }
+    .save-status { margin-left: auto; color: var(--muted); font-size: .84rem; }
     .save-status[data-tone="error"] { color: var(--error); }
+    #published-meta { font-size: .8rem; }
+    #published-panel .summary-chips:first-child { margin-top: 0; }
 
-    .result-list { display: grid; gap: .55rem; margin-top: .6rem; }
-    .result-legend {
-      list-style: none;
-      margin: 0;
-      padding: 0;
-      display: flex;
-      flex-wrap: wrap;
-      gap: .3rem 1.15rem;
+    @media (max-width: 60rem) {
+      .declare-layout { grid-template-columns: minmax(0, 1fr); }
     }
-
-    .result-legend .self { font-weight: 650; }
-    .result-identity {
-      display: flex;
-      align-items: center;
-      gap: .45rem;
-      min-width: 0;
-      font-size: .875rem;
-      overflow-wrap: anywhere;
-    }
-
-    .result-identity::before {
-      content: "";
-      flex: none;
-      width: .65rem;
-      height: .65rem;
-      border-radius: 50%;
-      background: var(--member-color, #97a8a0);
-    }
-
-    /* 与账单看板同款的水平比例条 */
-    .result-bar {
-      display: flex;
-      height: 1.125rem;
-      overflow: hidden;
-      border-radius: 999px;
-      background: #edf1ec;
-    }
-
-    .result-bar .segment { flex: none; height: 100%; min-width: 0; background: var(--member-color, #97a8a0); }
-    .points-label { color: var(--muted); font-size: .875rem; }
-
-    .summary-chips { display: flex; flex-wrap: wrap; gap: .5rem 1.25rem; margin-top: .55rem; }
-    .summary-chips b { font-variant-numeric: tabular-nums; }
-    .footnote {
-      margin-top: .9rem;
-      color: var(--muted);
-      font-size: .8125rem;
-      border-top: 1px dashed var(--line);
-      padding-top: .7rem;
-    }
-
     @media (max-width: 36rem) {
-      .wrap { width: min(100% - 1.5rem, 65rem); }
-      main { padding-top: 1.5rem; }
       .chart { height: 17rem; }
-      .result-legend { gap: .25rem .9rem; }
+      .chart-actions .button { flex: 1 1 auto; }
+      .save-status { width: 100%; margin-left: 0; }
+      .result-legend { gap: .3rem .85rem; }
     }
   </style>
 </head>
 <body>
+  <a class="skip-link" href="#main">跳到主要内容</a>
   <header class="site-header">
     <div class="wrap">
-      <div class="brand">
-        <svg width="29" height="29" viewBox="0 0 24 24" aria-hidden="true">
+      <a class="brand" href="./index.html" aria-label="俱乐部账本首页">
+        <svg width="32" height="32" viewBox="0 0 24 24" aria-hidden="true">
           <circle cx="12" cy="12" r="11" fill="#dbedae"/>
           <path d="M5 4a11 11 0 0 1 0 16M19 4a11 11 0 0 0 0 16" fill="none" stroke="#274d38" stroke-width="1.5"/>
         </svg>
-        俱乐部账本
-      </div>
-      <div class="header-links">
-        <a class="back-link" href="./index.html">账单看板</a>
-        <a class="back-link" href="./admin.html">管理员录入</a>
-        <a class="back-link" href="./declare-admin.html">申报管理员</a>
-      </div>
+        <span class="brand-text">
+          <span class="brand-name">俱乐部账本</span>
+          <span class="brand-tag">CLUB LEDGER</span>
+        </span>
+      </a>
+      <nav class="site-nav" aria-label="主导航">
+        <a class="nav-link" href="./index.html">账单看板</a>
+        <a class="nav-link" href="./declare.html" aria-current="page">用量申报</a>
+        <details class="nav-menu">
+          <summary>管理</summary>
+          <div class="nav-menu-panel">
+            <a class="nav-link" href="./admin.html">账单录入</a>
+            <a class="nav-link" href="./declare-admin.html">申报管理</a>
+          </div>
+        </details>
+      </nav>
     </div>
   </header>
 
-  <main class="wrap">
+  <main class="wrap" id="main">
     <section class="panel login-card" id="login-section" aria-labelledby="login-heading">
+      <p class="eyebrow">成员入口</p>
       <h2 id="login-heading">登录</h2>
       <p class="muted">使用管理员分配的用户名和密码登录，申报自己对不同用量比例的满意度。</p>
       <form id="login-form" autocomplete="off">
@@ -318,10 +140,11 @@
     </section>
 
     <div id="app-section" hidden>
-      <div class="intro">
-        <div>
+      <div class="page-head">
+        <div class="page-head-copy">
+          <p class="eyebrow">成员申报</p>
           <h1>用量申报</h1>
-          <p class="muted" id="hello-line">告诉系统：给你多大的用量比例，你会多满意。管理员将按大家的申报做联合优化。</p>
+          <p class="lede muted" id="hello-line">告诉系统：给你多大的用量比例，你会多满意。管理员将按大家的申报做联合优化。</p>
         </div>
         <div class="actions">
           <button class="button" id="logout-button" type="button">退出登录</button>
@@ -331,19 +154,23 @@
       <p class="notice" id="notice" role="status"></p>
       <noscript><p>请启用浏览器的 JavaScript 以使用申报面板。</p></noscript>
 
-      <div class="stack">
-        <section class="panel" id="declare-panel" aria-labelledby="declare-heading">
+      <div class="declare-layout">
+        <section class="panel declare-panel" id="declare-panel" aria-labelledby="declare-heading">
           <div class="section-heading">
             <h2 id="declare-heading">我的满意度曲线</h2>
             <span class="muted" id="declare-state"></span>
           </div>
-          <p class="chart-hint">
-            横轴是<strong>你自己的用量比例</strong>（占当期总用量的百分比），纵轴是满意度（1%-100%）。
-            拖动 21 根粗条（或选中后用方向键微调）申报 0%、5%、…、100% 共 21 个点的满意度，
-            拖动或键盘选中时柱上方会显示当前数值；
-            粗条之间的细条是系统按单调三次插值（PCHIP）自动补出的中间值，不需要你填写。
-            提交时要求<strong>至少有一个用量比例的满意度为 100%</strong>。
-          </p>
+          <p class="chart-lead">拖动 21 根粗条，申报你在不同用量比例下的满意度（1%–100%）。</p>
+          <details class="help-details">
+            <summary>如何申报？</summary>
+            <p>
+              横轴是<strong>你自己的用量比例</strong>（占当期总用量的百分比），纵轴是满意度（1%-100%）。
+              拖动 21 根粗条（或选中后用方向键微调）申报 0%、5%、…、100% 共 21 个点的满意度，
+              拖动或键盘选中时柱上方会显示当前数值；
+              粗条之间的细条是系统按单调三次插值（PCHIP）自动补出的中间值，不需要你填写。
+              提交时要求<strong>至少有一个用量比例的满意度为 100%</strong>。
+            </p>
+          </details>
           <div class="chart-block">
             <div class="chart-frame">
               <div class="chart-y-axis" aria-hidden="true">
@@ -366,7 +193,7 @@
         </section>
 
         <section class="panel" id="published-panel" aria-labelledby="published-heading">
-          <div class="publish-head">
+          <div class="section-heading">
             <h2 id="published-heading">最新公布的优化结果</h2>
             <span class="muted" id="published-meta"></span>
           </div>

@@ -9,6 +9,7 @@
 
 ```
 ├── billing/            # 前端静态文件
+│   ├── app.css         # 四页共享的设计变量与基础组件（引用时带 ?v= 版本号）
 │   ├── index.html      # 看板
 │   ├── admin.html      # 账本录入（管理员）
 │   ├── declare.html    # 用量申报（成员，21 根滑条 + PCHIP 插值预览）

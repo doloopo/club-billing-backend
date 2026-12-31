@@ -255,11 +255,14 @@
 
     const result = published.result || {};
     const chips = node("p", "summary-chips");
-    chips.append(
-      node("span", "", "总体满意度（几何平均）："), node("b", "", fmtPct(result.geomean ?? 0)),
-      node("span", "", "最小个人满意度："), node("b", "", fmtPct(result.minSatisfaction ?? 0)),
-      node("span", "", "参与人数："), node("b", "", String((result.participants || []).length)),
-    );
+    const add = (label, value) => {
+      const item = node("span", "summary-chip");
+      item.append(node("span", "", label), node("b", "", value));
+      chips.append(item);
+    };
+    add("总体满意度（几何平均）：", fmtPct(result.geomean ?? 0));
+    add("最小个人满意度：", fmtPct(result.minSatisfaction ?? 0));
+    add("参与人数：", String((result.participants || []).length));
     publishedBody.append(chips);
 
     // 与账单看板同款的水平比例条：一根条按各人分配比例堆叠多色（q 为整数百分点，合计 100），

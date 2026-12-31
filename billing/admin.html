@@ -9,270 +9,100 @@
   <script defer src="./billing.js"></script>
   <script defer src="./usage-csv.js"></script>
   <script defer src="./admin.js"></script>
+  <link rel="stylesheet" href="./app.css?v=1">
   <style>
-    :root {
-      color-scheme: light;
-      --background: #f5f7f3;
-      --surface: #fff;
-      --text: #182c21;
-      --muted: #52655a;
-      --line: #dce5dc;
-      --green: #214733;
-      --light-green: #eaf1e6;
-      --error: #903d2e;
-      font-family: system-ui, "PingFang SC", "Microsoft YaHei", sans-serif;
-      color: var(--text);
-      background: var(--background);
-      line-height: 1.5;
-    }
-
-    *, *::before, *::after { box-sizing: border-box; }
-    [hidden] { display: none !important; }
-    body { margin: 0; }
-    :focus-visible { outline: 2px solid #367248; outline-offset: 3px; }
-    h1, h2, h3, p { margin: 0; }
-    button, input, select { font: inherit; }
-
-    .wrap { width: min(100% - 2.5rem, 65rem); margin-inline: auto; }
-    .site-header { border-bottom: 1px solid var(--line); background: var(--surface); }
-
-    .site-header .wrap, .brand {
-      display: flex;
-      align-items: center;
-      gap: .625rem;
-    }
-
-    .site-header .wrap { justify-content: space-between; min-height: 3.875rem; }
-    .brand { font-weight: 690; }
-    .brand svg { flex: none; }
-    .header-links { display: flex; align-items: center; gap: .75rem; flex-wrap: wrap; }
-    .back-link { padding-block: .5rem; color: var(--green); font-size: .875rem; text-decoration: none; }
-    .back-link:hover { text-decoration: underline; }
-    main { padding-block: 2.5rem 3rem; }
-
-    .intro, .section-heading, .cycle-footer, .member-actions {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: .5rem .75rem;
-    }
-
-    .intro { align-items: end; gap: 1rem; }
-    h1 { font-size: clamp(2rem, 4vw, 2.75rem); line-height: 1.18; letter-spacing: -.04em; }
-    h2 { font-size: 1.125rem; }
-    h3 { font-size: 1rem; }
-    .intro p { margin-top: .55rem; }
-    .actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
-
-    .button, .link-button {
-      min-height: 2.375rem;
-      border: 1px solid #cbd9cc;
-      border-radius: .55rem;
-      padding: .4rem .7rem;
-      background: var(--surface);
-      color: var(--green);
-      font-size: .875rem;
-      cursor: pointer;
-    }
-
-    .button:hover:not(:disabled), .link-button:hover:not(:disabled) { background: var(--light-green); }
-    .button:disabled { opacity: .55; cursor: default; }
-    .primary { border-color: var(--green); background: var(--green); color: #fff; }
-    .primary:hover:not(:disabled) { border-color: #316144; background: #316144; }
-    .link-button { border-color: transparent; }
-    .remove { color: var(--error); }
-
-    .notice {
-      margin-block: 1.125rem;
-      border-radius: .625rem;
-      padding: .65rem .875rem;
-      background: var(--light-green);
-      color: var(--green);
-      font-size: .875rem;
-      overflow-wrap: anywhere;
-    }
-
-    .notice[data-tone="error"] { background: #faece7; color: var(--error); }
-
-    .sample-setting {
-      display: flex;
-      align-items: center;
-      gap: .4rem;
-      margin: -.5rem 0 .875rem;
-      color: var(--muted);
-      font-size: .875rem;
-    }
+    .page-head .actions { justify-content: flex-end; }
+    .sample-setting { display: flex; align-items: center; gap: .45rem; margin: -.55rem 0 1rem; color: var(--muted); font-size: .875rem; }
+    .sample-setting input { accent-color: var(--green-600); }
 
     .editor-layout {
       display: grid;
-      grid-template-columns: minmax(0, 2.1fr) minmax(16rem, 1fr);
+      grid-template-columns: minmax(0, 2.1fr) minmax(17rem, 1fr);
       grid-template-rows: auto 1fr;
       grid-template-areas: "picker members" "editor members";
       align-items: start;
-      gap: .875rem;
+      gap: 1rem;
     }
-
     .picker-panel { grid-area: picker; }
     .members-panel { grid-area: members; }
-    .period-editor { grid-area: editor; display: grid; gap: .625rem; }
+    .period-editor { grid-area: editor; display: grid; gap: .75rem; }
+    .entries { display: grid; gap: .45rem; }
+    .section-heading { margin-bottom: .7rem; }
 
-    .panel {
-      min-width: 0;
-      border: 1px solid var(--line);
-      border-radius: .75rem;
-      padding: .625rem .875rem;
-      background: var(--surface);
-    }
-
-    .import-dialog { width: min(100% - 1.5rem, 27rem); color: var(--text); }
-    .import-dialog::backdrop { background: #182c2166; }
-    .import-dialog form { display: grid; gap: .65rem; }
+    .import-dialog { width: min(100% - 1.5rem, 30rem); }
     .import-status { color: var(--muted); font-size: .875rem; }
     .import-status[data-tone="error"] { color: var(--error); }
 
     .usage-results {
       display: grid;
-      gap: .625rem;
+      gap: .65rem;
       align-content: start;
       max-height: min(55vh, 26rem);
       overflow: auto;
+      padding: .7rem .8rem;
       border: 1px solid var(--line);
-      border-radius: .625rem;
-      padding: .55rem .7rem;
+      border-radius: .75rem;
+      background: var(--surface-soft);
     }
-
-    .usage-group { display: grid; gap: .35rem; border-top: 1px solid var(--line); padding-top: .55rem; }
-    .usage-group:first-child { border-top: 0; padding-top: 0; }
-    .usage-group-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: .2rem .5rem; font-weight: 650; font-size: .9375rem; }
-    .usage-group-head input, .usage-rows input { accent-color: var(--green); }
-    .usage-warn { color: var(--error); font-weight: 400; font-size: .8125rem; }
-    .usage-rows { list-style: none; margin: 0; padding: 0; display: grid; gap: .25rem; font-size: .875rem; font-variant-numeric: tabular-nums; }
+    .usage-group { display: grid; gap: .35rem; padding-top: .6rem; border-top: 1px solid var(--line); }
+    .usage-group:first-child { padding-top: 0; border-top: 0; }
+    .usage-group-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: .2rem .5rem; font-size: .9rem; font-weight: 680; }
+    .usage-group-head input, .usage-rows input { accent-color: var(--green-600); }
+    .usage-warn { color: var(--error); font-size: .8rem; font-weight: 400; }
+    .usage-rows { display: grid; gap: .25rem; margin: 0; padding: 0; list-style: none; font-size: .85rem; font-variant-numeric: tabular-nums; }
     .usage-rows li { min-width: 0; }
     .usage-rows label { display: flex; flex-wrap: wrap; align-items: baseline; gap: .2rem .45rem; }
     .usage-rows .muted { margin-inline-start: auto; }
-    .usage-unmatched { color: var(--muted); font-size: .8125rem; overflow-wrap: anywhere; }
+    .usage-unmatched { color: var(--muted); font-size: .8rem; overflow-wrap: anywhere; }
 
-    .section-heading { margin-bottom: .65rem; }
-    .muted, .cycle-total { color: var(--muted); font-size: .875rem; }
-    .fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .45rem; }
-
-    .field {
-      min-width: 0;
-      display: grid;
-      gap: .15rem;
-      color: var(--muted);
-      font-size: .8125rem;
-    }
-
-    .field input, .field select {
-      min-width: 0;
-      width: 100%;
-      min-height: 2.25rem;
-      border: 1px solid #cbd9cc;
-      border-radius: .5rem;
-      padding: .3rem .5rem;
-      background: var(--surface);
-      color: var(--text);
-      font-size: 1rem;
-      font-variant-numeric: tabular-nums;
-    }
-
-    .expense-row, .allocation-row {
-      display: grid;
-      grid-template-columns: minmax(8.25rem, 1fr) minmax(0, 1.45fr) minmax(5rem, .7fr) auto;
-      gap: .45rem;
-      align-items: end;
-    }
-
-    .allocation-row { grid-template-columns: minmax(0, 1.4fr) minmax(4.5rem, .95fr) minmax(4.5rem, .95fr) auto; }
-    .allocation-preview { grid-column: 2 / -1; font-size: .8125rem; overflow-wrap: anywhere; }
-    .entries { display: grid; gap: .4rem; }
-
-    .cycle-editor {
-      min-width: 0;
-      border: 1px solid var(--line);
-      border-radius: .625rem;
-      padding: .5rem .625rem;
-      background: #fafcf9;
-    }
-
-    .cycle-summary {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: .25rem .6rem;
-      cursor: pointer;
-      list-style: none;
-      min-height: 2.25rem;
-    }
-
-    .cycle-summary::-webkit-details-marker { display: none; }
-    .cycle-summary-title { font-size: .9375rem; font-weight: 650; }
-
-    .cycle-summary-title::before {
-      content: "▸";
-      display: inline-block;
-      margin-inline-end: .3rem;
-      color: var(--muted);
-      transition: transform .12s ease;
-    }
-
-    .cycle-editor[open] > .cycle-summary .cycle-summary-title::before { transform: rotate(90deg); }
-
-    .cycle-summary-status {
-      flex: 1 1 auto;
-      min-width: 0;
-      color: var(--muted);
-      font-size: .8125rem;
-      font-variant-numeric: tabular-nums;
-      overflow-wrap: anywhere;
-    }
-
-    .cycle-summary .link-button { flex: none; min-height: 2rem; padding: .2rem .3rem; }
-    .cycle-body { display: grid; gap: .5rem; margin-top: .15rem; }
+    .cycle-total { color: var(--muted); font-size: .84rem; }
     .cycle-total[data-tone="error"] { color: var(--error); }
+    .expense-row, .allocation-row { display: grid; gap: .5rem; align-items: end; }
+    .expense-row { grid-template-columns: minmax(8.25rem, 1fr) minmax(0, 1.45fr) minmax(5.5rem, .7fr) auto; }
+    .allocation-row { grid-template-columns: minmax(0, 1.4fr) minmax(4.5rem, .95fr) minmax(4.5rem, .95fr) auto; }
+    .allocation-preview { grid-column: 2 / -1; color: var(--muted); font-size: .8rem; overflow-wrap: anywhere; }
+
+    .cycle-editor { min-width: 0; padding: .65rem .75rem; border: 1px solid var(--line); border-radius: .85rem; background: var(--surface-soft); }
+    .cycle-summary { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .6rem; min-height: 2.5rem; list-style: none; cursor: pointer; }
+    .cycle-summary::-webkit-details-marker { display: none; }
+    .cycle-summary-title { font-size: .9rem; font-weight: 680; }
+    .cycle-summary-title::before { content: "▸"; display: inline-block; margin-inline-end: .3rem; color: var(--muted); transition: transform .12s ease; }
+    .cycle-editor[open] > .cycle-summary .cycle-summary-title::before { transform: rotate(90deg); }
+    .cycle-summary-status { flex: 1 1 auto; min-width: 0; color: var(--muted); font-size: .8rem; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+    .cycle-summary .link-button { flex: none; min-height: 2rem; padding: .2rem .35rem; }
+    .cycle-body { display: grid; gap: .65rem; margin-top: .25rem; }
+    .cycle-footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem .75rem; }
     .cycle-totals { display: grid; gap: .15rem; min-width: 0; }
 
-    .member-row {
-      border-top: 1px solid var(--line);
-      padding-top: .55rem;
-    }
+    .members-panel .entries { margin-top: .9rem; gap: .55rem; }
+    .member-row { padding: .7rem .75rem; border: 1px solid var(--line); border-radius: .75rem; background: var(--surface-soft); }
+    .member-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: .2rem; margin-top: .2rem; }
+    .member-state { margin-right: auto; color: var(--muted); font-size: .8rem; }
+    .member-actions .link-button { min-height: 2rem; padding: .2rem .35rem; }
 
-    .sync-panel { margin-top: .875rem; }
-    .sync-choice { display: flex; align-items: center; gap: .4rem; min-height: 2.25rem; color: var(--text); font-size: 1rem; }
-    .sync-choice input { accent-color: var(--green); }
-    /* .field input 的输入框样式不应套在复选框上（会拉成带边框的大方块） */
-    .field input[type="checkbox"] { width: auto; min-height: 0; border: 0; padding: 0; accent-color: var(--green); }
+    .sync-panel { margin-top: 1rem; }
+    .sync-panel > .fields { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(12rem, 1fr); align-items: end; }
+    .sync-choice { display: inline-flex; align-items: center; gap: .4rem; min-height: 2.625rem; color: var(--text); font-size: .9rem; }
+    .sync-choice input { accent-color: var(--green-600); }
     .sync-choice-cell { align-self: end; }
-    .sync-auto { margin-top: .55rem; }
-    .sync-auto > summary { cursor: pointer; color: var(--green); font-size: .875rem; }
-    .sync-auto .fields { margin-top: .55rem; }
-    .sync-auto .button { margin-top: .55rem; }
-
-    .members-panel .entries { margin-top: .65rem; }
-    .member-actions { justify-content: start; gap: .2rem; margin-top: .15rem; }
-    .member-state { margin-right: auto; color: var(--muted); font-size: .8125rem; }
-    .member-actions .link-button { min-height: 2rem; padding: .2rem .3rem; }
+    .sync-auto { margin-top: .7rem; }
+    .sync-auto > summary { width: fit-content; color: var(--green-700); font-size: .875rem; font-weight: 650; }
+    .sync-auto .fields { margin-top: .65rem; }
+    .sync-auto .button { margin-top: .45rem; }
 
     @media (max-width: 50rem) {
-      .editor-layout {
-        grid-template-columns: minmax(0, 1fr);
-        grid-template-rows: auto;
-        grid-template-areas: "picker" "members" "editor";
-      }
+      .editor-layout { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto; grid-template-areas: "picker" "members" "editor"; }
     }
-
+    @media (max-width: 44rem) {
+      .page-head .actions { justify-content: flex-start; }
+      .sync-panel > .fields { grid-template-columns: minmax(0, 1fr); }
+    }
     @media (max-width: 36rem) {
-      .wrap { width: min(100% - 1.5rem, 65rem); }
-      main { padding-top: 1.5rem; }
-      .expense-row { grid-template-columns: repeat(2, minmax(0, 1fr)) auto; }
-      .expense-row .field:nth-child(1) { grid-column: 1 / 3; }
-      .expense-row .field:nth-child(2) { grid-column: 1 / -1; }
+      .expense-row { grid-template-columns: minmax(0, 1fr); }
+      .expense-row .field { grid-column: auto; }
+      .expense-row .link-button { justify-self: start; }
     }
-
     @media (max-width: 23rem) {
-      .fields { grid-template-columns: minmax(0, 1fr); }
       .allocation-row { grid-template-columns: repeat(2, minmax(0, 1fr)) auto; }
       .allocation-row .field:first-child { grid-column: 1 / -1; }
       .allocation-preview { grid-column: 1 / -1; }
@@ -280,28 +110,39 @@
   </style>
 </head>
 <body>
+  <a class="skip-link" href="#main">跳到主要内容</a>
   <header class="site-header">
     <div class="wrap">
-      <div class="brand">
-        <svg width="29" height="29" viewBox="0 0 24 24" aria-hidden="true">
+      <a class="brand" href="./index.html" aria-label="俱乐部账本首页">
+        <svg width="32" height="32" viewBox="0 0 24 24" aria-hidden="true">
           <circle cx="12" cy="12" r="11" fill="#dbedae"/>
           <path d="M5 4a11 11 0 0 1 0 16M19 4a11 11 0 0 0 0 16" fill="none" stroke="#274d38" stroke-width="1.5"/>
         </svg>
-        俱乐部账本
-      </div>
-      <div class="header-links">
-        <a class="back-link" href="./index.html">返回看板</a>
-        <a class="back-link" href="./declare.html">用量申报</a>
-        <a class="back-link" href="./declare-admin.html">申报管理</a>
-      </div>
+        <span class="brand-text">
+          <span class="brand-name">俱乐部账本</span>
+          <span class="brand-tag">CLUB LEDGER</span>
+        </span>
+      </a>
+      <nav class="site-nav" aria-label="主导航">
+        <a class="nav-link" href="./index.html">账单看板</a>
+        <a class="nav-link" href="./declare.html">用量申报</a>
+        <details class="nav-menu is-current">
+          <summary>管理</summary>
+          <div class="nav-menu-panel">
+            <a class="nav-link" href="./admin.html" aria-current="page">账单录入</a>
+            <a class="nav-link" href="./declare-admin.html">申报管理</a>
+          </div>
+        </details>
+      </nav>
     </div>
   </header>
 
-  <main class="wrap">
-    <div class="intro">
-      <div>
+  <main class="wrap" id="main">
+    <div class="page-head">
+      <div class="page-head-copy">
+        <p class="eyebrow">账本维护</p>
         <h1>管理员录入</h1>
-        <p class="muted">账本保存在服务器上：编辑后点击「保存到看板」即时生效。导入/导出文件用作备份与迁移；登录账户在「申报管理」面板维护。</p>
+        <p class="lede muted">账本保存在服务器上：编辑后点击「保存到看板」即时生效。导入/导出文件用作备份与迁移；登录账户在「申报管理」面板维护。</p>
       </div>
       <div class="actions">
         <span class="muted" id="whoami" hidden></span>
