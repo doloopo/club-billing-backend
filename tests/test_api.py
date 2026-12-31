@@ -134,3 +134,11 @@ def test_static_pages(client):
 
     assert client.get("/billing.js").status_code == 200
     assert client.get("/admin.js").status_code == 200
+
+
+def test_shared_styles_cached_and_compressed(client):
+    response = client.get("/app.css", headers={"Accept-Encoding": "gzip"})
+    assert response.status_code == 200
+    assert "--green" in response.text
+    assert "max-age=604800" in response.headers["cache-control"]
+    assert response.headers["content-encoding"] == "gzip"

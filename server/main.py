@@ -27,6 +27,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
+from starlette.middleware.gzip import GZipMiddleware
 from starlette.middleware.sessions import SessionMiddleware
 
 from . import cpa
@@ -321,6 +322,8 @@ def create_app(
     app.state.run_publish = run_publish
     app.state.users_store = users_store
     app.state.declare_store = declare_store
+    # 静态页面和 API 的文本响应统一压缩；前端资源以 CSS、JS 与账本 JSON 为主。
+    app.add_middleware(GZipMiddleware, minimum_size=1024)
     app.add_middleware(
         SessionMiddleware,
         secret_key=secret,
@@ -655,6 +658,15 @@ def create_app(
     @app.get("/declare-admin", include_in_schema=False)
     def declare_admin_page():
         return FileResponse(static_path / "declare-admin.html")
+
+    # 共享样式带版本参数（app.css?v=...）引用：长期缓存，改样式时同步递增各页面的 v。
+    @app.get("/app.css", include_in_schema=False)
+    def shared_styles():
+        return FileResponse(
+            static_path / "app.css",
+            media_type="text/css",
+            headers={"Cache-Control": "public, max-age=604800"},
+        )
 
     if static_path.is_dir():
         app.mount("/", StaticFiles(directory=str(static_path), html=True), name="static")
